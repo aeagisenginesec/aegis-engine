@@ -32,6 +32,7 @@ import (
 	"aegis/internal/adapter/pulumi"
 	"aegis/internal/adapter/terraform"
 	"aegis/internal/advisories"
+	"aegis/internal/cbom"
 	"aegis/internal/config"
 	"aegis/internal/discovery"
 	"aegis/internal/ir"
@@ -56,7 +57,7 @@ type ruleRunner interface {
 const usageText = `aegis — Infrastructure-as-Code security scanner
 
 Usage:
-  aegis scan <dir|file> [--format=text|json|sarif|html] [--rules=PACKS] [--advisories=file] [--fail-on=critical|high|medium|low] [--baseline=file] [--baseline-out=file] [--strict] [--compliance=FW[,FW...]|all] [--config=aegis.yaml] [--exclude=globs] [--sbom=spdx-json|cyclonedx-json] [--sbom-out=file] [--webhook=https://...] [--webhook-secret=TOKEN] [--webhook-header="Name: value"] [--webhook-timeout=10] [--webhook-attempts=3] [--webhook-allow-http] [--webhook-dry-run] [--webhook-fail-on-error]
+  aegis scan <dir|file> [--format=text|json|sarif|html] [--rules=PACKS] [--advisories=file] [--fail-on=critical|high|medium|low] [--baseline=file] [--baseline-out=file] [--strict] [--compliance=FW[,FW...]|all] [--config=aegis.yaml] [--exclude=globs] [--sbom=spdx-json|cyclonedx-json] [--sbom-out=file] [--cbom] [--cbom-out=file] [--sarif-chunk-size=N] [--sarif-out-dir=dir] [--webhook=https://...] [--webhook-secret=TOKEN] [--webhook-header="Name: value"] [--webhook-timeout=10] [--webhook-attempts=3] [--webhook-allow-http] [--webhook-dry-run] [--webhook-fail-on-error]
   aegis fix  <dir> [--apply] [--rule=RULEID] [--format=text|json] [--force]
   aegis serve [--addr=127.0.0.1:8734] [--auth-token=TOKEN]
   aegis quality-gate [--format=text|json] [--bench-dir=DIR] [--corpus-dir=DIR]
@@ -128,6 +129,20 @@ Flags:
                images, and Compose service images — direct references
                only, no transitive resolution (see docs/SBOM.md)
   --sbom-out scan: output path for --sbom (default as above)
+  --cbom     scan: also write a cryptographic bill of materials (CBOM,
+               schema aegis-cbom/1): every algorithm, key, certificate
+               and TLS setting named in IaC, classified classical-
+               asymmetric, pqc-ready, symmetric-or-hash or tls-policy-
+               review for post-quantum migration planning. Secret
+               material is never emitted
+  --cbom-out scan: output path for --cbom (default cbom.json)
+  --sarif-chunk-size
+               scan: with --format=sarif, also split results into
+               chunk files of at most N results (GitHub code scanning
+               ignores results past 5,000 per upload)
+  --sarif-out-dir
+               scan: directory for SARIF chunks + chunks.json manifest
+               (default sarif-chunks; requires --sarif-chunk-size)
   --attack-paths scan: report only attack-chain findings (internet-to-data
                kill chains and exposure paths); works with text and json
   --auth-token serve: require "Authorization: Bearer TOKEN" on /v1/scan
@@ -742,6 +757,10 @@ func runScan(target string, flagArgs []string, stdout, stderr io.Writer) int {
 	attackPaths := fs.Bool("attack-paths", false, "")
 	sbomFormat := fs.String("sbom", "", "")
 	sbomOut := fs.String("sbom-out", "", "")
+	cbomFlag := fs.Bool("cbom", false, "")
+	cbomOut := fs.String("cbom-out", "", "")
+	sarifChunkSize := fs.Int("sarif-chunk-size", 0, "")
+	sarifOutDir := fs.String("sarif-out-dir", "", "")
 	maxFileSize := fs.Int64("max-file-size", 0, "")
 	timeoutSecs := fs.Int("timeout", 0, "")
 	webhookURL := fs.String("webhook", "", "")
@@ -814,6 +833,22 @@ func runScan(target string, flagArgs []string, stdout, stderr io.Writer) int {
 	case "", "spdx-json", "cyclonedx-json":
 	default:
 		fmt.Fprintf(stderr, "aegis: unknown --sbom %q (want spdx-json|cyclonedx-json)\n", *sbomFormat)
+		return 2
+	}
+	if *cbomOut != "" && !*cbomFlag {
+		fmt.Fprintf(stderr, "aegis: --cbom-out requires --cbom\n")
+		return 2
+	}
+	if *sarifChunkSize < 0 {
+		fmt.Fprintf(stderr, "aegis: --sarif-chunk-size must be positive\n")
+		return 2
+	}
+	if *sarifOutDir != "" && *sarifChunkSize == 0 {
+		fmt.Fprintf(stderr, "aegis: --sarif-out-dir requires --sarif-chunk-size\n")
+		return 2
+	}
+	if *sarifChunkSize > 0 && *format != "sarif" {
+		fmt.Fprintf(stderr, "aegis: --sarif-chunk-size requires --format=sarif\n")
 		return 2
 	}
 	color, ok := resolveColor(*colorMode, stdout)
@@ -1019,6 +1054,17 @@ func runScan(target string, flagArgs []string, stdout, stderr io.Writer) int {
 		res.Findings = rules.ApplyBaseline(baseline, res.Findings)
 	}
 
+	// Compliance summaries must reflect the final finding set: config
+	// exclusions and baseline suppression above can remove findings
+	// that failed controls, so recompute posture here instead of
+	// reporting the pre-suppression summary.
+	if len(complianceFws) > 0 {
+		res.ComplianceSummaries = nil
+		for _, fw := range complianceFws {
+			res.ComplianceSummaries = append(res.ComplianceSummaries, complianceSummary(fw, res.Findings))
+		}
+	}
+
 	var werr error
 	switch *format {
 	case "json":
@@ -1062,6 +1108,39 @@ func runScan(target string, flagArgs []string, stdout, stderr io.Writer) int {
 			return 2
 		}
 		fmt.Fprintf(stderr, "aegis: wrote SBOM (%d packages) to %s\n", len(res.Dependencies), path)
+	}
+	if *cbomFlag {
+		path := *cbomOut
+		if path == "" {
+			path = "cbom.json"
+		}
+		doc := cbom.Build(target, resources, time.Now())
+		f, cerr := os.Create(path)
+		if cerr != nil {
+			fmt.Fprintf(stderr, "aegis: cbom: cannot write %s: %v\n", path, cerr)
+			return 2
+		}
+		werr2 := cbom.Write(f, target, resources, time.Now())
+		if cerr2 := f.Close(); werr2 == nil {
+			werr2 = cerr2
+		}
+		if werr2 != nil {
+			fmt.Fprintf(stderr, "aegis: cbom: cannot write %s: %v\n", path, werr2)
+			return 2
+		}
+		fmt.Fprintf(stderr, "aegis: wrote %s to %s\n", cbom.SummaryLine(doc), path)
+	}
+	if *sarifChunkSize > 0 {
+		dir := *sarifOutDir
+		if dir == "" {
+			dir = "sarif-chunks"
+		}
+		chunks, cerr := report.WriteSARIFChunks(dir, res, *sarifChunkSize)
+		if cerr != nil {
+			fmt.Fprintf(stderr, "aegis: sarif chunks: %v\n", cerr)
+			return 2
+		}
+		fmt.Fprintf(stderr, "aegis: wrote %d SARIF chunk(s) to %s\n", len(chunks), dir)
 	}
 	// --strict: fail if any file could not be parsed (incomplete scan)
 	if *strict && !res.Completeness.Complete() {

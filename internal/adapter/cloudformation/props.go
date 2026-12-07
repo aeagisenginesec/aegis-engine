@@ -22,6 +22,7 @@ var specialConverters = map[string]specialConverter{
 	"AWS::IAM::Policy":                   convertIAMPolicy,
 	"AWS::IAM::ManagedPolicy":            convertIAMManagedPolicy,
 	"AWS::IAM::User":                     convertIAMUser,
+	"AWS::IAM::Group":                    convertIAMGroup,
 	"AWS::SQS::QueuePolicy":              convertSQSPolicy,
 	"AWS::SNS::TopicPolicy":              convertSNSPolicy,
 	"AWS::ECR::RepositoryPolicy":         convertECRPolicy,
@@ -74,6 +75,9 @@ var propertyRenames = map[string]map[string]string{
 	},
 	"AWS::ApiGateway::Method": {
 		"AuthorizationType": "authorization",
+	},
+	"AWS::ApiGatewayV2::Route": {
+		"AuthorizationType": "authorization_type",
 	},
 	"AWS::EC2::SecurityGroup": {
 		"GroupName":        "name",
@@ -409,6 +413,43 @@ func convertIAMUser(t *template, logicalID, tfType string, attrs map[string]ir.V
 				Attributes: map[string]ir.Value{
 					"name":   {Raw: name, Known: true, Span: nodeSpan(t.path, pn)},
 					"user":   {Raw: logicalID, Known: true, Span: nodeSpan(t.path, p)},
+					"policy": jsonString(t.path, pd, t),
+				},
+				Span: nodeSpan(t.path, p),
+			})
+		}
+		delete(attrs, "policies")
+	}
+	return attrs, companions
+}
+
+// convertIAMGroup synthesizes aws_iam_group_policy companions for
+// inline Policies, mirroring convertIAMUser. Previously group inline
+// policies were invisible to the 7 rules checking aws_iam_group_policy.
+func convertIAMGroup(t *template, logicalID, tfType string, attrs map[string]ir.Value, def *yaml.Node) (map[string]ir.Value, []ir.Resource) {
+	props := mappingGet(def, "Properties")
+	var companions []ir.Resource
+	if props == nil {
+		return attrs, nil
+	}
+	if pols := mappingGet(props, "Policies"); pols != nil && pols.Kind == yaml.SequenceNode {
+		for _, p := range pols.Content {
+			pn := mappingGet(p, "PolicyName")
+			pd := mappingGet(p, "PolicyDocument")
+			if pn == nil || pd == nil {
+				continue
+			}
+			name, ok := t.resolveString(pn)
+			if !ok {
+				name = logicalID + "-inline"
+			}
+			companions = append(companions, ir.Resource{
+				Type:     "aws_iam_group_policy",
+				Name:     logicalID + "-" + name,
+				Provider: "aws",
+				Attributes: map[string]ir.Value{
+					"name":   {Raw: name, Known: true, Span: nodeSpan(t.path, pn)},
+					"group":  {Raw: logicalID, Known: true, Span: nodeSpan(t.path, p)},
 					"policy": jsonString(t.path, pd, t),
 				},
 				Span: nodeSpan(t.path, p),

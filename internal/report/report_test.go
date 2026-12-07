@@ -3,6 +3,8 @@ package report
 import (
 	"bytes"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -551,5 +553,50 @@ func TestWriteSARIFEmptyAndRuleUnion(t *testing.T) {
 	}
 	if rule0["properties"].(map[string]any)["security-severity"] != "8.0" {
 		t.Errorf("security-severity = %v", rule0["properties"])
+	}
+}
+
+func TestWriteSARIFChunks(t *testing.T) {
+	var findings []ir.Finding
+	for i := 0; i < 7; i++ {
+		findings = append(findings, ir.Finding{
+			RuleID: "AEGIS-TEST-001", Title: "t", Severity: ir.SeverityHigh,
+			Resource: "aws_s3_bucket.b",
+			Evidence: ir.Evidence{Attribute: "acl", Span: ir.Span{File: "main.tf", StartLine: i + 1}},
+		})
+	}
+	dir := t.TempDir()
+	chunks, err := WriteSARIFChunks(dir, ir.ScanResult{Findings: findings}, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(chunks) != 3 || chunks[0].Results != 3 || chunks[1].Results != 3 || chunks[2].Results != 1 {
+		t.Fatalf("chunks = %+v", chunks)
+	}
+	total := 0
+	for _, c := range chunks {
+		data, err := os.ReadFile(filepath.Join(dir, c.File))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var doc map[string]any
+		if err := json.Unmarshal(data, &doc); err != nil {
+			t.Fatalf("chunk %s invalid JSON: %v", c.File, err)
+		}
+		total += c.Results
+	}
+	if total != 7 {
+		t.Errorf("total = %d, want 7", total)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "chunks.json")); err != nil {
+		t.Errorf("manifest missing: %v", err)
+	}
+	// Empty scan: one empty chunk, valid manifest.
+	chunks, err = WriteSARIFChunks(t.TempDir(), ir.ScanResult{}, 5000)
+	if err != nil || len(chunks) != 1 || chunks[0].Results != 0 {
+		t.Errorf("empty chunks = %+v err=%v", chunks, err)
+	}
+	if _, err := WriteSARIFChunks(t.TempDir(), ir.ScanResult{}, 0); err == nil {
+		t.Error("size 0 should error")
 	}
 }

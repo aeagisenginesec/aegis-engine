@@ -27,8 +27,8 @@ Deferred, with reasons:
   free-text scanning would false-positive on descriptions and tags.
 - PQC-009 data store under classical wrapping key: RDS, S3 and EBS require
   symmetric KMS keys, so the premise is not deployable IaC.
-- PQC-010 CBOM output: a report feature, not a rule. Future work is a
-  --cbom flag mirroring --sbom, reusing the signal extraction above.
+- PQC-010 CBOM output: implemented in v2.6.0 as `--cbom` / `--cbom-out`,
+  schema `aegis-cbom/1`, reusing the signal extraction above.
 
 Known limits: CloudFormation and Pulumi adapters do not map VPN connection,
 Signer profile, or API Gateway domain name types yet, so PQC-002 (API
