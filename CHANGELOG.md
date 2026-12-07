@@ -3,6 +3,33 @@
 All notable changes to Aegis are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [Unreleased]
+
+### Added
+
+- **Post-quantum cryptography inventory pack (`pqc`, AEGIS-PQC-001 to 007).**
+  Internet-facing TLS without a named hybrid ML-KEM policy, TLS 1.2 ceiling
+  policies, classical certificate and KMS asymmetric algorithms, SSH
+  classical pinning, VPN classical DH groups, and classical signing
+  profiles. Honest inventory severities, never critical. Rule count
+  1,148 to 1,155. Deferred checks and reasons in
+  `docs/audit/35_PQC_CHECKS.md`.
+- **NIST-PQC compliance framework** (IR 8547 categories) mapped for the PQC
+  pack, alongside NIST-800-53 anchors. No CIS mapping: CIS has no PQC
+  control.
+- **R8 false positive protocol frozen** (`docs/audit/34_EVAL_R8_FP_PROTOCOL.md`):
+  240 fresh projects, compliant-but-tricky traps, predeclared win
+  condition, 0-0 tie is a criterion fail.
+
+### Fixed
+
+- **SARIF tags on every rule and result**: severity tag always, framework
+  tags plus Framework:Control tags when mapped, severity property on
+  results, and the driver informationUri now points at the real repository.
+- **Container image**: Alpine 3.22 runtime, CA bundle copied from the build
+  stage instead of an unpinned apk install, numeric user 100:101.
+- **ShellCheck SC2164** in the phase9 simulation scripts.
+
 ## [2.4.1] — 2026-11-27
 
 ### Security
