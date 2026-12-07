@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/banner.svg" alt="Aegis: multi-cloud IaC security scanner" width="100%">
+  <img src="docs/assets/banner.svg?v=2.7.1" alt="Aegis: multi-cloud IaC security scanner" width="100%">
 </p>
 
 <p align="center">
