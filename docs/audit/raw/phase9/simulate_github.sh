@@ -47,7 +47,7 @@ echo
 echo "### Step 3/5: Scan with Aegis  [REAL COMMAND]"
 echo "delta: none — identical invocation to the workflow."
 echo "cmd: ./aegis scan . --format=sarif --fail-on=high | tee aegis.sarif"
-cd "$WORK/ws/repo"
+cd "$WORK/ws/repo" || exit 1
 set -o pipefail
 ./aegis scan . --format=sarif --fail-on=high | tee "$WORK/ws/repo/aegis.sarif" > /dev/null
 SCAN_EXIT=$?

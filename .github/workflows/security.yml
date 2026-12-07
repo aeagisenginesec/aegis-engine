@@ -195,3 +195,23 @@ jobs:
             snyk-code.sarif
           retention-days: 30
           if-no-files-found: warn
+
+  gitleaks:
+    name: Gitleaks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Install Gitleaks
+        run: |
+          curl -sSfL --proto "=https" --tlsv1.2 -o "$RUNNER_TEMP/gitleaks.tar.gz" https://github.com/gitleaks/gitleaks/releases/download/v8.24.3/gitleaks_8.24.3_linux_x64.tar.gz
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      # .gitleaks.toml allowlists verified fake secrets in generated
+      # benchmark and eval fixtures only. Real secrets elsewhere fail.
+      # History scan: the known old default credential in sonar.yml
+      # history is documented in .gitleaks.toml and fingerprint-scoped
+      # in .gitleaksignore where applicable.
+      - name: Gitleaks working tree scan
+        run: gitleaks detect --no-git --config .gitleaks.toml --redact --verbose
