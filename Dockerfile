@@ -1,7 +1,7 @@
 # Aegis container image — the same build the release workflow stamps into
 # the platform binaries, packaged for CI use:
 #
-#   docker run --rm -v "$PWD:/src" ghcr.io/aeagisenginesec/aegis-engine:v2.1.1 scan /src
+#   docker run --rm -v "$PWD:/src" ghcr.io/segfaultshade/aegis-engine:v2.1.1 scan /src
 #
 # Multi-stage: full Go toolchain only in the build stage; the runtime
 # image is Alpine with just the static binary + CA certificates.

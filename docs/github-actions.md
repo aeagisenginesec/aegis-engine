@@ -14,7 +14,7 @@ jobs:
       security-events: write   # for the SARIF upload
     steps:
       - uses: actions/checkout@v4
-      - uses: aeagisenginesec/aegis-engine@v2
+      - uses: segfaultshade/aegis-engine@v2
         with:
           path: ./infra
           fail-on: high
@@ -55,7 +55,7 @@ Run Aegis next to your current scanner for a week or two. No gate:
 compare findings on real pull requests before trusting the swap.
 
 ```yaml
-      - uses: aeagisenginesec/aegis-engine@v2
+      - uses: segfaultshade/aegis-engine@v2
         with:
           path: ./infra
           fail-on: none
@@ -72,7 +72,7 @@ git add aegis-baseline.json && git commit -m "aegis: baseline existing findings"
 ```
 
 ```yaml
-      - uses: aeagisenginesec/aegis-engine@v2
+      - uses: segfaultshade/aegis-engine@v2
         with:
           path: ./infra
           fail-on: high

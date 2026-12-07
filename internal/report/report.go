@@ -511,7 +511,7 @@ func buildSARIFLog(res ir.ScanResult) sarifLog {
 			Tool: sarifTool{Driver: sarifDriver{
 				Name:           "aegis",
 				Version:        Version,
-				InformationURI: "https://github.com/aeagisenginesec/aegis-engine",
+				InformationURI: "https://github.com/segfaultshade/aegis-engine",
 				Rules:          rules,
 			}},
 			Results: results,
