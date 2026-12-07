@@ -13,6 +13,16 @@
 </p>
 
 <p align="center">
+  <a href="https://app.fossa.com/projects/sbom%2B65554%2Faegis-engine?ref=badge_shield&issueType=license"><img src="https://app.fossa.com/api/projects/sbom%2B65554%2Faegis-engine.svg?type=shield&issueType=license" alt="FOSSA license scan: passing"></a>
+  <a href="https://app.fossa.com/projects/sbom%2B65554%2Faegis-engine?ref=badge_shield&issueType=security"><img src="https://app.fossa.com/api/projects/sbom%2B65554%2Faegis-engine.svg?type=shield&issueType=security" alt="FOSSA security scan: passing"></a>
+</p>
+
+<p align="center">
+  <b>FOSSA license scan: passing. FOSSA security scan: passing.</b><br>
+  Verified 2026-12-07 on revision 2.7.0, 0 open license, security or quality issues.
+</p>
+
+<p align="center">
   <b>Infrastructure-as-Code security scanner: deterministic, evidence-backed,<br>
   and 571× faster than Checkov on the R7 blind evaluation.</b>
 </p>
