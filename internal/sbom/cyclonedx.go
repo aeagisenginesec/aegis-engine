@@ -45,7 +45,16 @@ type cycloneDXComponent struct {
 	Name               string                 `json:"name"`
 	Version            string                 `json:"version,omitempty"`
 	PURL               string                 `json:"purl,omitempty"`
+	Licenses           []cycloneDXLicense     `json:"licenses,omitempty"`
 	ExternalReferences []cycloneDXExternalRef `json:"externalReferences,omitempty"`
+}
+
+type cycloneDXLicense struct {
+	License *cycloneDXLicenseID `json:"license,omitempty"`
+}
+
+type cycloneDXLicenseID struct {
+	ID string `json:"id"`
 }
 
 type cycloneDXExternalRef struct {
@@ -101,6 +110,7 @@ func WriteCycloneDX(w io.Writer, target string, deps []ir.Dependency, now time.T
 			Name:               d.Name,
 			Version:            d.Version,
 			PURL:               componentPURL(d),
+			Licenses:           componentLicenses(d),
 			ExternalReferences: componentExternalRefs(d),
 		})
 	}
@@ -110,6 +120,20 @@ func WriteCycloneDX(w io.Writer, target string, deps []ir.Dependency, now time.T
 	enc := json.NewEncoder(w)
 	enc.SetIndent("", "  ")
 	return enc.Encode(doc)
+}
+
+// componentLicenses renders the catalog licenses for a component in
+// CycloneDX shape, or nil (field omitted) for unknown components.
+func componentLicenses(d ir.Dependency) []cycloneDXLicense {
+	ids := licenseFor(d)
+	if len(ids) == 0 {
+		return nil
+	}
+	out := make([]cycloneDXLicense, 0, len(ids))
+	for _, id := range ids {
+		out = append(out, cycloneDXLicense{License: &cycloneDXLicenseID{ID: id}})
+	}
+	return out
 }
 
 // componentType maps a dependency kind to a CycloneDX component type.
