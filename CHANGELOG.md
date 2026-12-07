@@ -3,6 +3,19 @@
 All notable changes to Aegis are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [Unreleased]
+
+### Added
+
+- **FOSSA SBOM upload (`--fossa`).** After a scan, Aegis can upload
+  its CycloneDX 1.6 SBOM to FOSSA through the SBOM import API
+  (signed URL, PUT, build queue), for license and vulnerability
+  analysis in FOSSA. Token from `FOSSA_API_KEY` only (push-only
+  token sufficient), `--fossa-project` / `--fossa-revision` with
+  documented defaults, `--fossa-dry-run` preview with no network or
+  token, `--fossa-fail-on-error` to exit 2 on upload failure
+  instead of warning. See `docs/integrations/fossa.md`.
+
 ## [2.6.0] - 2026-12-07
 
 ### Added

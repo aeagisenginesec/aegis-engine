@@ -68,6 +68,8 @@ func TestCLIAuditHelpDocumentsEveryFlag(t *testing.T) {
 		"webhook-attempts", "webhook-allow-http", "webhook-dry-run",
 		"webhook-fail-on-error",
 		"sbom", "sbom-out", "cbom", "cbom-out", "sarif-chunk-size", "sarif-out-dir",
+		"fossa", "fossa-project", "fossa-revision", "fossa-endpoint",
+		"fossa-dry-run", "fossa-fail-on-error",
 		// fix
 		"apply", "force", "rule",
 		// serve (manually parsed, not via flag.FlagSet)

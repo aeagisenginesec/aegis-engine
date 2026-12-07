@@ -161,6 +161,7 @@ phased shadow → gate → cutover adoption path:
 ./aegis scan ./my-infra --compliance=all                  # posture per framework
 ./aegis scan ./my-infra --sbom spdx-json                # SPDX 2.3 dependency inventory (see docs/SBOM.md)
 ./aegis scan ./my-infra --webhook https://siem.example.com/hook  # POST the JSON report to SIEM/SOAR (see docs/WEBHOOK.md)
+./aegis scan ./my-infra --fossa                          # upload CycloneDX SBOM to FOSSA (see docs/integrations/fossa.md)
 ./aegis fix ./my-infra                                    # safe fixes (dry run by default)
 ./aegis serve                                             # HTTP API on 127.0.0.1:8734
 ./aegis quality-gate                                      # release gates: precision / recall / perf
@@ -261,6 +262,10 @@ inventory: [docs/COVERAGE_MATRIX.md](docs/COVERAGE_MATRIX.md)
 - **SBOM generation** (`--sbom spdx-json|cyclonedx-json`): SPDX 2.3 /
   CycloneDX 1.6 dependency inventory of the scanned project
   (providers, modules, base images); see [docs/SBOM.md](docs/SBOM.md)
+- **FOSSA upload** (`--fossa`): push the CycloneDX SBOM to FOSSA for
+  license and vulnerability analysis; token via `FOSSA_API_KEY`,
+  dry-run preview included; see
+  [docs/integrations/fossa.md](docs/integrations/fossa.md)
 - **HTTP API** (`serve`): `POST /v1/scan`, `GET /v1/health`, loopback by
   default, Bearer-token auth for non-loopback binds
 - **Compliance posture** (`--compliance`): per-control pass/fail for one
@@ -290,6 +295,7 @@ inventory: [docs/COVERAGE_MATRIX.md](docs/COVERAGE_MATRIX.md)
 - [Compliance & waivers](docs/compliance.md): framework mappings, posture reporting, HTML attestation, expiring waivers
 - [SIEM/SOAR webhook](docs/WEBHOOK.md): push scan results to an HTTPS endpoint after a scan
 - [SBOM generation](docs/SBOM.md): SPDX 2.3 / CycloneDX 1.6 dependency inventory of the scanned project
+- [FOSSA integration](docs/integrations/fossa.md): upload the CycloneDX SBOM to FOSSA after a scan
 - [Attack paths](docs/PHASE3_ATTACK_PATHS.md) · [Production hardening](docs/PHASE4_PRODUCTION.md)
 - [Final verdict](docs/FINAL_VERDICT.md): the honest comparison
 - [Checkov comparison](docs/CHECKOV_COMPARISON.md): head-to-head detail
@@ -310,6 +316,7 @@ internal/graph/       resource relationship graph
 internal/report/      text / JSON / SARIF / HTML renderers (secrets redacted)
 internal/webhook/     SIEM/SOAR webhook delivery (HTTPS, Bearer, bounded retry)
 internal/sbom/        SBOM generation (SPDX 2.3 / CycloneDX 1.6)
+internal/fossa/       FOSSA SBOM import upload (signed URL, Bearer token)
 benchmark/            held-out corpus generator + raw results
 docs/                 coverage matrix, validation, release notes
 examples/             sample projects and workflows

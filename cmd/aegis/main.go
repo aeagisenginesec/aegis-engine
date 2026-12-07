@@ -10,12 +10,14 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"runtime"
 	"sort"
 	"strings"
@@ -35,6 +37,7 @@ import (
 	"aegis/internal/cbom"
 	"aegis/internal/config"
 	"aegis/internal/discovery"
+	"aegis/internal/fossa"
 	"aegis/internal/ir"
 	"aegis/internal/qualitygate"
 	"aegis/internal/remediation"
@@ -57,7 +60,7 @@ type ruleRunner interface {
 const usageText = `aegis — Infrastructure-as-Code security scanner
 
 Usage:
-  aegis scan <dir|file> [--format=text|json|sarif|html] [--rules=PACKS] [--advisories=file] [--fail-on=critical|high|medium|low] [--baseline=file] [--baseline-out=file] [--strict] [--compliance=FW[,FW...]|all] [--config=aegis.yaml] [--exclude=globs] [--sbom=spdx-json|cyclonedx-json] [--sbom-out=file] [--cbom] [--cbom-out=file] [--sarif-chunk-size=N] [--sarif-out-dir=dir] [--webhook=https://...] [--webhook-secret=TOKEN] [--webhook-header="Name: value"] [--webhook-timeout=10] [--webhook-attempts=3] [--webhook-allow-http] [--webhook-dry-run] [--webhook-fail-on-error]
+  aegis scan <dir|file> [--format=text|json|sarif|html] [--rules=PACKS] [--advisories=file] [--fail-on=critical|high|medium|low] [--baseline=file] [--baseline-out=file] [--strict] [--compliance=FW[,FW...]|all] [--config=aegis.yaml] [--exclude=globs] [--sbom=spdx-json|cyclonedx-json] [--sbom-out=file] [--cbom] [--cbom-out=file] [--sarif-chunk-size=N] [--sarif-out-dir=dir] [--webhook=https://...] [--webhook-secret=TOKEN] [--webhook-header="Name: value"] [--webhook-timeout=10] [--webhook-attempts=3] [--webhook-allow-http] [--webhook-dry-run] [--webhook-fail-on-error] [--fossa] [--fossa-project=name] [--fossa-revision=rev] [--fossa-endpoint=https://app.fossa.com] [--fossa-dry-run] [--fossa-fail-on-error]
   aegis fix  <dir> [--apply] [--rule=RULEID] [--format=text|json] [--force]
   aegis serve [--addr=127.0.0.1:8734] [--auth-token=TOKEN]
   aegis quality-gate [--format=text|json] [--bench-dir=DIR] [--corpus-dir=DIR]
@@ -172,6 +175,25 @@ Flags:
   --webhook-fail-on-error scan: exit 2 when delivery fails. Without it,
                a failed delivery is a stderr warning and the exit code
                still reflects the scan findings only
+  --fossa    scan: upload a CycloneDX 1.6 SBOM of the scanned project
+               to FOSSA (SBOM import API) after the scan completes, for
+               license and vulnerability analysis there. The local
+               report is always written first. The API token is read
+               from the FOSSA_API_KEY environment variable only, never
+               from a flag. See docs/integrations/fossa.md
+  --fossa-project scan: FOSSA project name (packageSpec) for --fossa
+               (default: base name of the scan target)
+  --fossa-revision scan: revision identifier for --fossa, for example
+               a git SHA or release tag (default: aegis-<version>-
+               <UTC timestamp>, so every upload is a new revision)
+  --fossa-endpoint scan: FOSSA API base URL for --fossa (default
+               https://app.fossa.com; HTTPS required)
+  --fossa-dry-run scan: print what would be uploaded to FOSSA
+               (endpoint, project, revision, SBOM size) without any
+               network call; no FOSSA_API_KEY needed
+  --fossa-fail-on-error scan: exit 2 when the FOSSA upload fails.
+               Without it, a failed upload is a stderr warning and
+               the exit code still reflects the scan findings only
 
 Exit codes:
   0  scan clean (or below --fail-on threshold) / fix dry run
@@ -772,6 +794,12 @@ func runScan(target string, flagArgs []string, stdout, stderr io.Writer) int {
 	webhookAllowHTTP := fs.Bool("webhook-allow-http", false, "")
 	webhookDryRun := fs.Bool("webhook-dry-run", false, "")
 	webhookFailOnError := fs.Bool("webhook-fail-on-error", false, "")
+	fossaFlag := fs.Bool("fossa", false, "")
+	fossaProject := fs.String("fossa-project", "", "")
+	fossaRevision := fs.String("fossa-revision", "", "")
+	fossaEndpoint := fs.String("fossa-endpoint", "", "")
+	fossaDryRun := fs.Bool("fossa-dry-run", false, "")
+	fossaFailOnError := fs.Bool("fossa-fail-on-error", false, "")
 	strict := fs.Bool("strict", false, "fail with exit 2 if any file fails to parse")
 	var failOn failOnValue
 	fs.Var(&failOn, "fail-on", "")
@@ -804,6 +832,38 @@ func runScan(target string, flagArgs []string, stdout, stderr io.Writer) int {
 			FailOnError: *webhookFailOnError,
 		}
 		if err := webhookCfg.Validate(); err != nil {
+			fmt.Fprintf(stderr, "aegis: %v\n", err)
+			return 2
+		}
+	}
+	// FOSSA: validate before scanning so a missing token or a bad
+	// endpoint fails fast (exit 2). Options without --fossa are a
+	// usage error, not something to silently ignore. The token comes
+	// from FOSSA_API_KEY only, never from a flag value.
+	fossaOptsSet := *fossaProject != "" || *fossaRevision != "" || *fossaEndpoint != "" || *fossaDryRun || *fossaFailOnError
+	if !*fossaFlag && fossaOptsSet {
+		fmt.Fprintf(stderr, "aegis: --fossa-project/--fossa-revision/--fossa-endpoint/--fossa-dry-run/--fossa-fail-on-error require --fossa\n")
+		return 2
+	}
+	var fossaCfg fossa.Config
+	if *fossaFlag {
+		project := *fossaProject
+		if project == "" {
+			project = fossaDefaultProject(target)
+		}
+		revision := *fossaRevision
+		if revision == "" {
+			revision = "aegis-" + version.Version + "-" + time.Now().UTC().Format("20060102T150405Z")
+		}
+		fossaCfg = fossa.Config{
+			Endpoint:    *fossaEndpoint,
+			Token:       os.Getenv("FOSSA_API_KEY"),
+			Project:     project,
+			Revision:    revision,
+			DryRun:      *fossaDryRun,
+			FailOnError: *fossaFailOnError,
+		}
+		if err := fossaCfg.Validate(); err != nil {
 			fmt.Fprintf(stderr, "aegis: %v\n", err)
 			return 2
 		}
@@ -1097,6 +1157,13 @@ func runScan(target string, flagArgs []string, stdout, stderr io.Writer) int {
 			return code
 		}
 	}
+	// FOSSA upload also happens after the local report, for the same
+	// reason as the webhook: a failed upload never loses the result.
+	if *fossaFlag {
+		if code := deliverFossa(fossaCfg, target, res, stderr); code != 0 {
+			return code
+		}
+	}
 	// --sbom: write the dependency inventory alongside the findings
 	// report. A write failure is a scan error (exit 2): a missing SBOM
 	// must never look like a produced one. The exit code for findings
@@ -1196,6 +1263,57 @@ func deliverWebhook(cfg webhook.Config, res ir.ScanResult, stderr io.Writer) int
 		return 0
 	}
 	fmt.Fprintf(stderr, "aegis: webhook delivered: %d findings to %s\n", len(res.Findings), cfg.URL)
+	return 0
+}
+
+// fossaDefaultProject derives the default FOSSA project name from the
+// scan target: the base name of its absolute path, so "." scans are
+// named after their directory. Falls back to "project" for a root
+// path with no usable base.
+func fossaDefaultProject(target string) string {
+	abs, err := filepath.Abs(target)
+	if err != nil {
+		abs = target
+	}
+	if base := filepath.Base(abs); base != "" && base != "." && base != "/" {
+		return base
+	}
+	return "project"
+}
+
+// deliverFossa generates the CycloneDX SBOM in memory and uploads it
+// to FOSSA. Dry-run prints what would be sent (endpoint, project,
+// revision, SBOM size and component count) without any network call
+// and without needing a token. On failure it warns on stderr and
+// returns 0, unless FailOnError is set, in which case it returns 2.
+// The token is never printed here.
+func deliverFossa(cfg fossa.Config, target string, res ir.ScanResult, stderr io.Writer) int {
+	var buf bytes.Buffer
+	if err := sbom.WriteCycloneDX(&buf, target, res.Dependencies, time.Now()); err != nil {
+		fmt.Fprintf(stderr, "aegis: fossa: rendering SBOM: %v\n", err)
+		if cfg.FailOnError {
+			return 2
+		}
+		return 0
+	}
+	endpoint := cfg.Endpoint
+	if endpoint == "" {
+		endpoint = fossa.DefaultEndpoint
+	}
+	if cfg.DryRun {
+		fmt.Fprintf(stderr, "aegis: fossa dry-run: would upload CycloneDX SBOM (%d bytes, %d components) to %s project %q revision %q\n",
+			buf.Len(), len(res.Dependencies), endpoint, cfg.Project, cfg.Revision)
+		return 0
+	}
+	if err := fossa.UploadSBOM(context.Background(), cfg, buf.Bytes()); err != nil {
+		fmt.Fprintf(stderr, "aegis: warning: fossa upload failed: %v; local results unaffected\n", err)
+		if cfg.FailOnError {
+			return 2
+		}
+		return 0
+	}
+	fmt.Fprintf(stderr, "aegis: fossa: SBOM uploaded (%d components) to %s project %q revision %q; analysis queued\n",
+		len(res.Dependencies), endpoint, cfg.Project, cfg.Revision)
 	return 0
 }
 
