@@ -256,7 +256,7 @@ inventory: [docs/COVERAGE_MATRIX.md](docs/COVERAGE_MATRIX.md)
 - **Safe remediation** (`fix`): dry-run default, minimal diffs, re-parse validation; IAM and security groups never auto-patched without `--force`; attack-path findings get ordered SOC steps (contain → audit → recover → verify)
 - **Suppressions & baselines**: `# aegis:ignore=RULE-ID`, stable baseline files for CI, expiring waivers (`--waiver-reason/--waiver-owner/--waiver-expires`)
 - **YAML custom rules**: user-defined checks without writing Go (`--custom-rules`)
-- **SARIF / JSON / text / HTML** output; SARIF chunking for GitHub code scanning, stable fingerprints and compliance tags per result
+- **SARIF / JSON / text / HTML** output; SARIF with stable fingerprints, numeric security-severity and compliance tags per result for GitHub code scanning
 - **SIEM/SOAR webhook** (`--webhook`): POST the JSON report to an HTTPS endpoint after a scan; see [docs/WEBHOOK.md](docs/WEBHOOK.md)
 - **SBOM generation** (`--sbom spdx-json|cyclonedx-json`): SPDX 2.3 /
   CycloneDX 1.6 dependency inventory of the scanned project
