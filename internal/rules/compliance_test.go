@@ -52,7 +52,7 @@ func TestComplianceFrameworks(t *testing.T) {
 	want := []string{
 		"CIS-AWS-1.5", "CIS-Azure-2.1", "CIS-Docker-1.6", "CIS-GCP-1.3",
 		"CIS-Kubernetes-1.8", "HIPAA", "ISO-27001-2022", "NIST-800-53",
-		"PCI-DSS-4.0", "SOC2",
+		"NIST-PQC", "PCI-DSS-4.0", "SOC2",
 	}
 	if len(fws) != len(want) {
 		t.Fatalf("expected %d frameworks, got %v", len(want), fws)
