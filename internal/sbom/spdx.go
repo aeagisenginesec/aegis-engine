@@ -34,13 +34,15 @@ type spdxCreationInfo struct {
 }
 
 type spdxPackage struct {
-	SPDXID           string            `json:"SPDXID"`
-	Name             string            `json:"name"`
-	VersionInfo      string            `json:"versionInfo,omitempty"`
-	DownloadLocation string            `json:"downloadLocation"`
-	FilesAnalyzed    bool              `json:"filesAnalyzed"`
-	Supplier         string            `json:"supplier"`
-	ExternalRefs     []spdxExternalRef `json:"externalRefs,omitempty"`
+	SPDXID               string            `json:"SPDXID"`
+	Name                 string            `json:"name"`
+	VersionInfo          string            `json:"versionInfo,omitempty"`
+	DownloadLocation     string            `json:"downloadLocation"`
+	FilesAnalyzed        bool              `json:"filesAnalyzed"`
+	Supplier             string            `json:"supplier"`
+	LicenseConcluded     string            `json:"licenseConcluded,omitempty"`
+	LicenseInfoFromFiles []string          `json:"licenseInfoFromFiles,omitempty"`
+	ExternalRefs         []spdxExternalRef `json:"externalRefs,omitempty"`
 }
 
 type spdxExternalRef struct {
@@ -80,14 +82,17 @@ func WriteSPDX(w io.Writer, target string, deps []ir.Dependency, now time.Time) 
 	}
 	for i, d := range deps {
 		id := fmt.Sprintf("SPDXRef-Package-%d", i+1)
+		licenses := licenseFor(d)
 		doc.Packages = append(doc.Packages, spdxPackage{
-			SPDXID:           id,
-			Name:             d.Name,
-			VersionInfo:      d.Version,
-			DownloadLocation: downloadLocation(d),
-			FilesAnalyzed:    false,
-			Supplier:         "NOASSERTION",
-			ExternalRefs:     externalRefs(d),
+			SPDXID:               id,
+			Name:                 d.Name,
+			VersionInfo:          d.Version,
+			DownloadLocation:     downloadLocation(d),
+			FilesAnalyzed:        false,
+			Supplier:             "NOASSERTION",
+			LicenseConcluded:     strings.Join(licenses, " AND "),
+			LicenseInfoFromFiles: licenses,
+			ExternalRefs:         externalRefs(d),
 		})
 		doc.Relationships = append(doc.Relationships, spdxRelationship{
 			SPDXElementID:      "SPDXRef-DOCUMENT",

@@ -5,6 +5,15 @@ All notable changes to Aegis are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+
+- **SBOM license data.** CycloneDX and SPDX SBOMs now carry SPDX
+  license identifiers for known components (HashiCorp providers
+  MPL-2.0, nginx BSD-2-Clause, and a catalog of common providers and
+  container images), so downstream tools such as FOSSA no longer
+  report them as Unknown License. Unknown components get no license
+  entry, Aegis never guesses a license.
+
 ## [2.7.0] - 2026-12-07
 
 ### Added
