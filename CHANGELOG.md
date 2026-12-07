@@ -5,6 +5,8 @@ All notable changes to Aegis are documented here. The format is based on
 
 ## [Unreleased]
 
+## [2.7.0] - 2026-12-07
+
 ### Added
 
 - **FOSSA SBOM upload (`--fossa`).** After a scan, Aegis can upload
