@@ -18,7 +18,7 @@ RUN CGO_ENABLED=0 go build -trimpath \
       -ldflags "-s -w -X aegis/internal/version.BuildDate=${BUILD_DATE} -X aegis/internal/version.Commit=${COMMIT}" \
       -o /out/aegis ./cmd/aegis
 
-FROM alpine:3.24.4
+FROM alpine:3.25.0
 # CA bundle copied from the build stage instead of apk add: no package
 # install in the runtime image, so no unpinned apk packages and the
 # musl surface stays at the base image level (Alpine 3.24 ships the
