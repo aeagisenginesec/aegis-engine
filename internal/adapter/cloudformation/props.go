@@ -315,23 +315,12 @@ func convertS3BucketPolicy(t *template, logicalID, tfType string, attrs map[stri
 	return attrs, nil
 }
 
-// convertIAMRole maps AssumeRolePolicyDocument (map) -> assume_role_policy
-// (JSON string) and synthesizes aws_iam_role_policy companions for inline
-// Policies.
-func convertIAMRole(t *template, logicalID, tfType string, attrs map[string]ir.Value, def *yaml.Node) (map[string]ir.Value, []ir.Resource) {
-	props := mappingGet(def, "Properties")
+// inlinePolicyCompanions synthesizes companion resources for inline
+// Policies (aws_iam_role_policy, aws_iam_user_policy and
+// aws_iam_group_policy share this shape, differing only in companion
+// type and owner attribute name).
+func inlinePolicyCompanions(t *template, logicalID string, attrs map[string]ir.Value, props *yaml.Node, companionType, ownerAttr string) []ir.Resource {
 	var companions []ir.Resource
-	if props == nil {
-		return attrs, nil
-	}
-	if d := mappingGet(props, "AssumeRolePolicyDocument"); d != nil {
-		attrs["assume_role_policy"] = jsonStringPreserveCase(t.path, d, t)
-		delete(attrs, "assume_role_policy_document")
-	}
-	if pa := mappingGet(props, "ManagedPolicyArns"); pa != nil {
-		attrs["managed_policy_arns"] = t.resolveValue(pa)
-		delete(attrs, "managed_policy_arns")
-	}
 	if pols := mappingGet(props, "Policies"); pols != nil && pols.Kind == yaml.SequenceNode {
 		for _, p := range pols.Content {
 			pn := mappingGet(p, "PolicyName")
@@ -344,20 +333,39 @@ func convertIAMRole(t *template, logicalID, tfType string, attrs map[string]ir.V
 				name = logicalID + "-inline"
 			}
 			companions = append(companions, ir.Resource{
-				Type:     "aws_iam_role_policy",
+				Type:     companionType,
 				Name:     logicalID + "-" + name,
 				Provider: "aws",
 				Attributes: map[string]ir.Value{
-					"name":   {Raw: name, Known: true, Span: nodeSpan(t.path, pn)},
-					"role":   {Raw: logicalID, Known: true, Span: nodeSpan(t.path, p)},
-					"policy": jsonString(t.path, pd, t),
+					"name":    {Raw: name, Known: true, Span: nodeSpan(t.path, pn)},
+					ownerAttr: {Raw: logicalID, Known: true, Span: nodeSpan(t.path, p)},
+					"policy":  jsonString(t.path, pd, t),
 				},
 				Span: nodeSpan(t.path, p),
 			})
 		}
 		delete(attrs, "policies")
 	}
-	return attrs, companions
+	return companions
+}
+
+// convertIAMRole maps AssumeRolePolicyDocument (map) -> assume_role_policy
+// (JSON string) and synthesizes aws_iam_role_policy companions for inline
+// Policies.
+func convertIAMRole(t *template, logicalID, tfType string, attrs map[string]ir.Value, def *yaml.Node) (map[string]ir.Value, []ir.Resource) {
+	props := mappingGet(def, "Properties")
+	if props == nil {
+		return attrs, nil
+	}
+	if d := mappingGet(props, "AssumeRolePolicyDocument"); d != nil {
+		attrs["assume_role_policy"] = jsonStringPreserveCase(t.path, d, t)
+		delete(attrs, "assume_role_policy_document")
+	}
+	if pa := mappingGet(props, "ManagedPolicyArns"); pa != nil {
+		attrs["managed_policy_arns"] = t.resolveValue(pa)
+		delete(attrs, "managed_policy_arns")
+	}
+	return attrs, inlinePolicyCompanions(t, logicalID, attrs, props, "aws_iam_role_policy", "role")
 }
 
 // convertIAMPolicy maps PolicyDocument -> policy (JSON string).
@@ -391,36 +399,10 @@ func convertIAMManagedPolicy(t *template, logicalID, tfType string, attrs map[st
 // convertIAMUser handles inline Policies like convertIAMRole.
 func convertIAMUser(t *template, logicalID, tfType string, attrs map[string]ir.Value, def *yaml.Node) (map[string]ir.Value, []ir.Resource) {
 	props := mappingGet(def, "Properties")
-	var companions []ir.Resource
 	if props == nil {
 		return attrs, nil
 	}
-	if pols := mappingGet(props, "Policies"); pols != nil && pols.Kind == yaml.SequenceNode {
-		for _, p := range pols.Content {
-			pn := mappingGet(p, "PolicyName")
-			pd := mappingGet(p, "PolicyDocument")
-			if pn == nil || pd == nil {
-				continue
-			}
-			name, ok := t.resolveString(pn)
-			if !ok {
-				name = logicalID + "-inline"
-			}
-			companions = append(companions, ir.Resource{
-				Type:     "aws_iam_user_policy",
-				Name:     logicalID + "-" + name,
-				Provider: "aws",
-				Attributes: map[string]ir.Value{
-					"name":   {Raw: name, Known: true, Span: nodeSpan(t.path, pn)},
-					"user":   {Raw: logicalID, Known: true, Span: nodeSpan(t.path, p)},
-					"policy": jsonString(t.path, pd, t),
-				},
-				Span: nodeSpan(t.path, p),
-			})
-		}
-		delete(attrs, "policies")
-	}
-	return attrs, companions
+	return attrs, inlinePolicyCompanions(t, logicalID, attrs, props, "aws_iam_user_policy", "user")
 }
 
 // convertIAMGroup synthesizes aws_iam_group_policy companions for
@@ -428,36 +410,10 @@ func convertIAMUser(t *template, logicalID, tfType string, attrs map[string]ir.V
 // policies were invisible to the 7 rules checking aws_iam_group_policy.
 func convertIAMGroup(t *template, logicalID, tfType string, attrs map[string]ir.Value, def *yaml.Node) (map[string]ir.Value, []ir.Resource) {
 	props := mappingGet(def, "Properties")
-	var companions []ir.Resource
 	if props == nil {
 		return attrs, nil
 	}
-	if pols := mappingGet(props, "Policies"); pols != nil && pols.Kind == yaml.SequenceNode {
-		for _, p := range pols.Content {
-			pn := mappingGet(p, "PolicyName")
-			pd := mappingGet(p, "PolicyDocument")
-			if pn == nil || pd == nil {
-				continue
-			}
-			name, ok := t.resolveString(pn)
-			if !ok {
-				name = logicalID + "-inline"
-			}
-			companions = append(companions, ir.Resource{
-				Type:     "aws_iam_group_policy",
-				Name:     logicalID + "-" + name,
-				Provider: "aws",
-				Attributes: map[string]ir.Value{
-					"name":   {Raw: name, Known: true, Span: nodeSpan(t.path, pn)},
-					"group":  {Raw: logicalID, Known: true, Span: nodeSpan(t.path, p)},
-					"policy": jsonString(t.path, pd, t),
-				},
-				Span: nodeSpan(t.path, p),
-			})
-		}
-		delete(attrs, "policies")
-	}
-	return attrs, companions
+	return attrs, inlinePolicyCompanions(t, logicalID, attrs, props, "aws_iam_group_policy", "group")
 }
 
 // convertPolicyDocToPolicy maps a policy-document property (mapping or

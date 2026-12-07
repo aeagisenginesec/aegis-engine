@@ -1115,17 +1115,10 @@ func runScan(target string, flagArgs []string, stdout, stderr io.Writer) int {
 			path = "cbom.json"
 		}
 		doc := cbom.Build(target, resources, time.Now())
-		f, cerr := os.Create(path)
-		if cerr != nil {
-			fmt.Fprintf(stderr, "aegis: cbom: cannot write %s: %v\n", path, cerr)
-			return 2
-		}
-		werr2 := cbom.Write(f, target, resources, time.Now())
-		if cerr2 := f.Close(); werr2 == nil {
-			werr2 = cerr2
-		}
-		if werr2 != nil {
-			fmt.Fprintf(stderr, "aegis: cbom: cannot write %s: %v\n", path, werr2)
+		if cerr := writeToFile(path, func(w io.Writer) error {
+			return cbom.Write(w, target, resources, time.Now())
+		}); cerr != nil {
+			fmt.Fprintf(stderr, "aegis: cbom: %v\n", cerr)
 			return 2
 		}
 		fmt.Fprintf(stderr, "aegis: wrote %s to %s\n", cbom.SummaryLine(doc), path)
@@ -1224,23 +1217,33 @@ func writeSBOM(format, outPath, target string, deps []ir.Dependency) (string, er
 	default:
 		return "", fmt.Errorf("unknown --sbom %q (want spdx-json|cyclonedx-json)", format)
 	}
-	f, err := os.Create(outPath)
+	err := writeToFile(outPath, func(w io.Writer) error {
+		if format == "spdx-json" {
+			return sbom.WriteSPDX(w, target, deps, time.Now())
+		}
+		return sbom.WriteCycloneDX(w, target, deps, time.Now())
+	})
 	if err != nil {
-		return "", fmt.Errorf("cannot write %s: %w", outPath, err)
+		return "", err
 	}
-	switch format {
-	case "spdx-json":
-		err = sbom.WriteSPDX(f, target, deps, time.Now())
-	default:
-		err = sbom.WriteCycloneDX(f, target, deps, time.Now())
+	return outPath, nil
+}
+
+// writeToFile creates path, runs write against it, and closes it,
+// surfacing the first error as "cannot write <path>: <err>".
+func writeToFile(path string, write func(io.Writer) error) error {
+	f, err := os.Create(path)
+	if err != nil {
+		return fmt.Errorf("cannot write %s: %w", path, err)
 	}
+	err = write(f)
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}
 	if err != nil {
-		return "", fmt.Errorf("cannot write %s: %w", outPath, err)
+		return fmt.Errorf("cannot write %s: %w", path, err)
 	}
-	return outPath, nil
+	return nil
 }
 
 // scanWithTimeout runs scanFull, aborting with an error if timeoutSecs > 0

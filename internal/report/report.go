@@ -519,10 +519,14 @@ func buildSARIFLog(res ir.ScanResult) sarifLog {
 	}
 }
 
-func WriteSARIF(w io.Writer, res ir.ScanResult) error {
+func writeIndentedJSON(w io.Writer, v any) error {
 	enc := json.NewEncoder(w)
 	enc.SetIndent("", "  ")
-	return enc.Encode(buildSARIFLog(res))
+	return enc.Encode(v)
+}
+
+func WriteSARIF(w io.Writer, res ir.ScanResult) error {
+	return writeIndentedJSON(w, buildSARIFLog(res))
 }
 
 // SARIFChunk is one chunk file written by WriteSARIFChunks.
@@ -578,27 +582,19 @@ func WriteSARIFChunks(dir string, res ir.ScanResult, size int) ([]SARIFChunk, er
 		if part == nil {
 			part = []sarifResult{}
 		}
-		chunk := sarifLog{
-			Schema:  log.Schema,
-			Version: log.Version,
-			Runs: []sarifRun{{
-				Tool: sarifTool{Driver: sarifDriver{
-					Name:           run.Tool.Driver.Name,
-					Version:        run.Tool.Driver.Version,
-					InformationURI: run.Tool.Driver.InformationURI,
-					Rules:          rules,
-				}},
-				Results: part,
-			}},
-		}
+		driver := run.Tool.Driver
+		driver.Rules = rules
+		chunk := log
+		chunk.Runs = []sarifRun{{
+			Tool:    sarifTool{Driver: driver},
+			Results: part,
+		}}
 		name := fmt.Sprintf("aegis-chunk-%02d.sarif", i+1)
 		f, err := os.Create(filepath.Join(dir, name))
 		if err != nil {
 			return nil, err
 		}
-		enc := json.NewEncoder(f)
-		enc.SetIndent("", "  ")
-		err = enc.Encode(chunk)
+		err = writeIndentedJSON(f, chunk)
 		cerr := f.Close()
 		if err != nil {
 			return nil, err

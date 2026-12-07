@@ -142,13 +142,17 @@ func walkAttrs(r ir.Resource, prefix string, attrs map[string]ir.Value, out *[]A
 	}
 }
 
-func isCryptoKey(lower string) bool {
-	for _, h := range cryptoKeyHints {
-		if strings.Contains(lower, h) {
+func containsAny(s string, hints []string) bool {
+	for _, h := range hints {
+		if strings.Contains(s, h) {
 			return true
 		}
 	}
 	return false
+}
+
+func isCryptoKey(lower string) bool {
+	return containsAny(lower, cryptoKeyHints)
 }
 
 func isSecretKey(lower string) bool {
@@ -156,12 +160,7 @@ func isSecretKey(lower string) bool {
 	if strings.Contains(lower, "private_key_algorithm") {
 		return false
 	}
-	for _, h := range secretKeyHints {
-		if strings.Contains(lower, h) {
-			return true
-		}
-	}
-	return false
+	return containsAny(lower, secretKeyHints)
 }
 
 func redactValue(s string) string {
@@ -195,21 +194,20 @@ func category(lowerAttr, value string) string {
 // quantumRisk classifies a named algorithm or policy. Classical
 // asymmetric crypto is migration-relevant, named PQC is ready, and
 // symmetric or hash primitives are not Shor-vulnerable.
+var quantumClasses = []struct {
+	label   string
+	needles []string
+}{
+	{"pqc-ready", []string{"ML-KEM", "MLKEM", "KYBER", "ML-DSA", "MLDSA", "DILITHIUM", "SLH-DSA", "SPHINCS", "FALCON", "HYBRID"}},
+	{"classical-asymmetric", []string{"RSA", "ECDSA", "ECDH", "ELLIPTIC", "ED25519", "ED448", "DSA", "DIFFIE", "X25519", "X448", "P-256", "P-384", "P-521", "SECP256", "SECP384", "ECC"}},
+	{"symmetric-or-hash", []string{"AES", "CHACHA", "SHA-256", "SHA256", "SHA-384", "SHA-512", "HMAC"}},
+}
+
 func quantumRisk(value string) string {
 	u := strings.ToUpper(value)
-	for _, pqc := range []string{"ML-KEM", "MLKEM", "KYBER", "ML-DSA", "MLDSA", "DILITHIUM", "SLH-DSA", "SPHINCS", "FALCON", "HYBRID"} {
-		if strings.Contains(u, pqc) {
-			return "pqc-ready"
-		}
-	}
-	for _, classical := range []string{"RSA", "ECDSA", "ECDH", "ELLIPTIC", "ED25519", "ED448", "DSA", "DIFFIE", "X25519", "X448", "P-256", "P-384", "P-521", "SECP256", "SECP384", "ECC"} {
-		if strings.Contains(u, classical) {
-			return "classical-asymmetric"
-		}
-	}
-	for _, sym := range []string{"AES", "CHACHA", "SHA-256", "SHA256", "SHA-384", "SHA-512", "HMAC"} {
-		if strings.Contains(u, sym) {
-			return "symmetric-or-hash"
+	for _, class := range quantumClasses {
+		if containsAny(u, class.needles) {
+			return class.label
 		}
 	}
 	if strings.Contains(u, "TLS") || strings.Contains(u, "SSL") {
