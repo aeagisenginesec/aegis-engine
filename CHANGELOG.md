@@ -3,6 +3,15 @@
 All notable changes to Aegis are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [2.5.2] - 2026-12-07
+
+### Fixed
+
+- **SonarCloud quality gate green.** Test files scoped correctly for
+  coverage and duplication metrics, PQC remediation entries deduplicated.
+  New-code coverage 99.0%, duplicated lines density 2.1%, all ratings OK.
+  No rule behaviour changes.
+
 ## [2.5.1] - 2026-12-07
 
 ### Fixed
