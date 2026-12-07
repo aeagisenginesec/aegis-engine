@@ -3,7 +3,7 @@
 All notable changes to Aegis are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
-## [Unreleased]
+## [2.5.0] - 2026-12-07
 
 ### Added
 
@@ -26,7 +26,7 @@ All notable changes to Aegis are documented here. The format is based on
 - **SARIF tags on every rule and result**: severity tag always, framework
   tags plus Framework:Control tags when mapped, severity property on
   results, and the driver informationUri now points at the real repository.
-- **Container image**: Alpine 3.22 runtime, CA bundle copied from the build
+- **Container image**: Alpine 3.24.4 runtime, CA bundle copied from the build
   stage instead of an unpinned apk install, numeric user 100:101.
 - **ShellCheck SC2164** in the phase9 simulation scripts.
 
