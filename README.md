@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/segfaultshade/aegis-engine/releases/tag/v2.7.0"><img src="https://img.shields.io/badge/release-v2.7.0-000000" alt="Release v2.7.0"></a>
+  <a href="https://github.com/segfaultshade/aegis-engine/releases/tag/v2.7.1"><img src="https://img.shields.io/badge/release-v2.7.1-000000" alt="Release v2.7.1"></a>
   <a href="https://github.com/segfaultshade/aegis-engine/actions/workflows/ci.yml"><img src="https://github.com/segfaultshade/aegis-engine/actions/workflows/ci.yml/badge.svg" alt="Aegis Release CI"></a>
   <img src="https://img.shields.io/badge/rules-1155%20active-000000" alt="1,155 active rules">
   <img src="https://img.shields.io/badge/R7%20F1-0.925-000000" alt="R7 blind evaluation F1 0.925">
@@ -23,7 +23,7 @@ directory or a single file. It builds a resource relationship graph across
 your estate and reports misconfigurations with file-and-line evidence,
 including full **attack paths** from the internet to your data stores.
 
-**Latest release: v2.7.0** (2026-12-07), **1,155 active rules**, Go 1.27,
+**Latest release: v2.7.1** (2026-12-07), **1,155 active rules**, Go 1.27,
 Linux / macOS / Windows binaries plus a GHCR container image. See
 [What's new in v2.5.x](#whats-new-in-v25x) below.
 
@@ -76,7 +76,7 @@ Full list: [CHANGELOG.md](CHANGELOG.md).
 
 ## Install
 
-**Download a release binary** (v2.7.0: Linux, macOS, Windows):
+**Download a release binary** (v2.7.1: Linux, macOS, Windows):
 
 | OS | Asset |
 |----|-------|
@@ -86,21 +86,21 @@ Full list: [CHANGELOG.md](CHANGELOG.md).
 | macOS Apple Silicon | `aegis-darwin-arm64` |
 | Windows x86-64 | `aegis-windows-amd64.exe` |
 
-Grab them from the [**v2.7.0 release page**](https://github.com/segfaultshade/aegis-engine/releases/tag/v2.7.0)
+Grab them from the [**v2.7.1 release page**](https://github.com/segfaultshade/aegis-engine/releases/tag/v2.7.1)
 and verify against `SHA256SUMS.txt`:
 
 ```bash
 # Linux / macOS example
-curl -LO https://github.com/segfaultshade/aegis-engine/releases/download/v2.7.0/aegis-linux-amd64
+curl -LO https://github.com/segfaultshade/aegis-engine/releases/download/v2.7.1/aegis-linux-amd64
 chmod +x aegis-linux-amd64
-./aegis-linux-amd64 doctor        # aegis 2.7.0, 1,155 rules loaded
+./aegis-linux-amd64 doctor        # aegis 2.7.1, 1,155 rules loaded
 ```
 
 **Or run the container image** (published to GHCR on every release):
 
 ```bash
-docker run --rm -v "$PWD:/src" ghcr.io/segfaultshade/aegis-engine:v2.7.0 scan /src
-# Podman works the same way: podman run --rm -v "$PWD:/src" ghcr.io/segfaultshade/aegis-engine:v2.7.0 scan /src
+docker run --rm -v "$PWD:/src" ghcr.io/segfaultshade/aegis-engine:v2.7.1 scan /src
+# Podman works the same way: podman run --rm -v "$PWD:/src" ghcr.io/segfaultshade/aegis-engine:v2.7.1 scan /src
 ```
 
 **Or build from source** (Go 1.27+):
@@ -134,7 +134,7 @@ jobs:
 | Input | Default | Meaning |
 |-------|---------|---------|
 | `path` | `.` | Directory to scan |
-| `version` | `v2.7.0` | Aegis release to run (downloaded and SHA-256 verified) |
+| `version` | `v2.7.1` | Aegis release to run (downloaded and SHA-256 verified) |
 | `fail-on` | `high` | Lowest severity that fails the job |
 | `baseline` | none | Baseline file from a previous `--baseline-out` run |
 | `upload-sarif` | `true` | Upload SARIF to code scanning |
@@ -176,7 +176,7 @@ it binds a non-loopback address.
 ### What a finding looks like
 
 ```text
-Aegis 2.7.0 - scan: ./infra
+Aegis 2.7.1 - scan: ./infra
 ================================================================
   files:     1 discovered, 1 parsed
   resources: 2
@@ -299,7 +299,7 @@ inventory: [docs/COVERAGE_MATRIX.md](docs/COVERAGE_MATRIX.md)
 - [Attack paths](docs/PHASE3_ATTACK_PATHS.md) · [Production hardening](docs/PHASE4_PRODUCTION.md)
 - [Final verdict](docs/FINAL_VERDICT.md): the honest comparison
 - [Checkov comparison](docs/CHECKOV_COMPARISON.md): head-to-head detail
-- Release notes: [v2.7.0](https://github.com/segfaultshade/aegis-engine/releases/tag/v2.7.0) · [v2.5.2](https://github.com/segfaultshade/aegis-engine/releases/tag/v2.5.2) · [v2.4.0](https://github.com/segfaultshade/aegis-engine/releases/tag/v2.4.0) · [v2.0.0](docs/audit/16_RELEASE_NOTES_v2.0.0.md) · [v1.0.0](docs/RELEASE_NOTES_v1.0.0.md)
+- Release notes: [v2.7.1](https://github.com/segfaultshade/aegis-engine/releases/tag/v2.7.1) · [v2.5.2](https://github.com/segfaultshade/aegis-engine/releases/tag/v2.5.2) · [v2.4.0](https://github.com/segfaultshade/aegis-engine/releases/tag/v2.4.0) · [v2.0.0](docs/audit/16_RELEASE_NOTES_v2.0.0.md) · [v1.0.0](docs/RELEASE_NOTES_v1.0.0.md)
 
 ## Project layout
 

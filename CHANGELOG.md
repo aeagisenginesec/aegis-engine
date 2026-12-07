@@ -5,6 +5,8 @@ All notable changes to Aegis are documented here. The format is based on
 
 ## [Unreleased]
 
+## [2.7.1] - 2026-12-07
+
 ### Fixed
 
 - **SBOM license data.** CycloneDX and SPDX SBOMs now carry SPDX
