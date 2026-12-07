@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/segfaultshade/aegis-engine/releases/tag/v2.7.1"><img src="https://img.shields.io/badge/release-v2.7.1-000000" alt="Release v2.7.1"></a>
+  <a href="https://github.com/segfaultshade/aegis-engine/releases/tag/v2.7.1"><img src="https://img.shields.io/badge/release-v2.7.1-000000?style=flat" alt="Release v2.7.1"></a>
   <a href="https://github.com/segfaultshade/aegis-engine/actions/workflows/ci.yml"><img src="https://github.com/segfaultshade/aegis-engine/actions/workflows/ci.yml/badge.svg" alt="Aegis Release CI"></a>
   <img src="https://img.shields.io/badge/rules-1155%20active-000000" alt="1,155 active rules">
   <img src="https://img.shields.io/badge/R7%20F1-0.925-000000" alt="R7 blind evaluation F1 0.925">
