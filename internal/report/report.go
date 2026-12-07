@@ -317,20 +317,25 @@ func renderPathASCII(f ir.Finding) string {
 // "CIS-AWS-1.5:2.1.1", "NIST-800-53:AC-4". Returns nil when the finding
 // carries no mappings.
 func complianceTags(refs []ir.ComplianceRef) []string {
-	if len(refs) == 0 {
-		return nil
-	}
 	seen := map[string]bool{}
 	var tags []string
 	for _, r := range refs {
-		tag := r.Framework + ":" + r.Control
-		if !seen[tag] {
-			seen[tag] = true
-			tags = append(tags, tag)
+		for _, tag := range []string{r.Framework + ":" + r.Control, "framework:" + r.Framework} {
+			if !seen[tag] {
+				seen[tag] = true
+				tags = append(tags, tag)
+			}
 		}
 	}
 	sort.Strings(tags)
 	return tags
+}
+
+// findingTags returns the full SARIF tag set for a finding: severity tag
+// always, plus framework and Framework:Control tags when mapped. Every
+// rule and result therefore carries tags, mapped or not.
+func findingTags(f ir.Finding) []string {
+	return mergeTags([]string{"severity:" + string(f.Severity)}, complianceTags(f.Compliance))
 }
 
 // mergeTags returns the sorted, deduplicated union of two tag lists.
@@ -375,7 +380,7 @@ func WriteSARIF(w io.Writer, res ir.ScanResult) error {
 	var rules []sarifRule
 	var results []sarifResult
 	for _, f := range findings {
-		tags := complianceTags(f.Compliance)
+		tags := findingTags(f)
 		if !seen[f.RuleID] {
 			seen[f.RuleID] = true
 			helpText := f.Description
@@ -386,10 +391,7 @@ func WriteSARIF(w io.Writer, res ir.ScanResult) error {
 			if len(f.References) > 0 {
 				helpURI = f.References[0]
 			}
-			props := map[string]any{"severity": string(f.Severity)}
-			if len(tags) > 0 {
-				props["tags"] = tags
-			}
+			props := map[string]any{"severity": string(f.Severity), "tags": tags}
 			rules = append(rules, sarifRule{
 				ID:               f.RuleID,
 				Name:             f.Title,
@@ -399,7 +401,7 @@ func WriteSARIF(w io.Writer, res ir.ScanResult) error {
 				Properties:       props,
 			})
 			ruleTags[f.RuleID] = tags
-		} else if len(tags) > 0 {
+		} else {
 			// A rule can fire on several resources mapped to different
 			// controls; the rule metadata carries the union.
 			ruleTags[f.RuleID] = mergeTags(ruleTags[f.RuleID], tags)
@@ -422,17 +424,13 @@ func WriteSARIF(w io.Writer, res ir.ScanResult) error {
 			}},
 			PartialFingerprints: map[string]string{"aegis/v1": sarifFingerprint(f)},
 		}
-		if len(tags) > 0 {
-			result.Properties = map[string]any{"tags": tags}
-		}
+		result.Properties = map[string]any{"severity": string(f.Severity), "tags": tags}
 		results = append(results, result)
 	}
 	// Apply the unioned tags to rule metadata (rules built before later
 	// findings of the same rule were seen need the merged set).
 	for i, r := range rules {
-		if tags := ruleTags[r.ID]; len(tags) > 0 {
-			rules[i].Properties["tags"] = tags
-		}
+		rules[i].Properties["tags"] = ruleTags[r.ID]
 	}
 	if rules == nil {
 		rules = []sarifRule{}
@@ -447,7 +445,7 @@ func WriteSARIF(w io.Writer, res ir.ScanResult) error {
 			Tool: sarifTool{Driver: sarifDriver{
 				Name:           "aegis",
 				Version:        Version,
-				InformationURI: "https://github.com/aegis/engine",
+				InformationURI: "https://github.com/aeagisenginesec/aegis-engine",
 				Rules:          rules,
 			}},
 			Results: results,
