@@ -436,7 +436,7 @@ func clampMin1(n int) int {
 // stable partialFingerprints entry ("aegis/v1") and, when the finding
 // maps to compliance controls, properties.tags with "Framework:Control"
 // entries; rule metadata carries the union of its findings' tags.
-func WriteSARIF(w io.Writer, res ir.ScanResult) error {
+func buildSARIFLog(res ir.ScanResult) sarifLog {
 	findings := redactFindings(res.Findings)
 
 	seen := map[string]bool{}
@@ -504,7 +504,7 @@ func WriteSARIF(w io.Writer, res ir.ScanResult) error {
 	if results == nil {
 		results = []sarifResult{}
 	}
-	log := sarifLog{
+	return sarifLog{
 		Schema:  "https://json.schemastore.org/sarif-2.1.0.json",
 		Version: "2.1.0",
 		Runs: []sarifRun{{
@@ -517,9 +517,105 @@ func WriteSARIF(w io.Writer, res ir.ScanResult) error {
 			Results: results,
 		}},
 	}
+}
+
+func WriteSARIF(w io.Writer, res ir.ScanResult) error {
 	enc := json.NewEncoder(w)
 	enc.SetIndent("", "  ")
-	return enc.Encode(log)
+	return enc.Encode(buildSARIFLog(res))
+}
+
+// SARIFChunk is one chunk file written by WriteSARIFChunks.
+type SARIFChunk struct {
+	File     string `json:"file"`
+	Category string `json:"category"`
+	Results  int    `json:"results"`
+}
+
+// WriteSARIFChunks splits the SARIF log into chunk files of at most
+// size results each (GitHub code scanning ignores results past 5,000
+// per upload), writing aegis-chunk-NN.sarif files plus a chunks.json
+// manifest into dir. Each chunk is a complete SARIF log carrying only
+// the rules its results reference. Chunk result counts always sum to
+// the full result count. An empty scan still yields one empty chunk.
+func WriteSARIFChunks(dir string, res ir.ScanResult, size int) ([]SARIFChunk, error) {
+	if size <= 0 {
+		return nil, fmt.Errorf("sarif chunk size must be positive, got %d", size)
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return nil, err
+	}
+	log := buildSARIFLog(res)
+	run := log.Runs[0]
+	ruleByID := map[string]sarifRule{}
+	for _, r := range run.Tool.Driver.Rules {
+		ruleByID[r.ID] = r
+	}
+	var parts [][]sarifResult
+	for i := 0; i < len(run.Results); i += size {
+		end := i + size
+		if end > len(run.Results) {
+			end = len(run.Results)
+		}
+		parts = append(parts, run.Results[i:end])
+	}
+	if len(parts) == 0 {
+		parts = [][]sarifResult{{}}
+	}
+	var chunks []SARIFChunk
+	for i, part := range parts {
+		seen := map[string]bool{}
+		var rules []sarifRule
+		for _, r := range part {
+			if !seen[r.RuleID] {
+				seen[r.RuleID] = true
+				rules = append(rules, ruleByID[r.RuleID])
+			}
+		}
+		if rules == nil {
+			rules = []sarifRule{}
+		}
+		if part == nil {
+			part = []sarifResult{}
+		}
+		chunk := sarifLog{
+			Schema:  log.Schema,
+			Version: log.Version,
+			Runs: []sarifRun{{
+				Tool: sarifTool{Driver: sarifDriver{
+					Name:           run.Tool.Driver.Name,
+					Version:        run.Tool.Driver.Version,
+					InformationURI: run.Tool.Driver.InformationURI,
+					Rules:          rules,
+				}},
+				Results: part,
+			}},
+		}
+		name := fmt.Sprintf("aegis-chunk-%02d.sarif", i+1)
+		f, err := os.Create(filepath.Join(dir, name))
+		if err != nil {
+			return nil, err
+		}
+		enc := json.NewEncoder(f)
+		enc.SetIndent("", "  ")
+		err = enc.Encode(chunk)
+		cerr := f.Close()
+		if err != nil {
+			return nil, err
+		}
+		if cerr != nil {
+			return nil, cerr
+		}
+		chunks = append(chunks, SARIFChunk{File: name, Category: fmt.Sprintf("aegis-chunk-%02d", i+1), Results: len(part)})
+	}
+	manifest, err := json.MarshalIndent(map[string]any{"chunks": chunks, "total_results": len(run.Results), "chunk_size": size}, "", "  ")
+	if err != nil {
+		return nil, err
+	}
+	if err := os.WriteFile(filepath.Join(dir, "chunks.json"), append(manifest, '\n'), 0o644); err != nil {
+		return nil, err
+	}
+	return chunks, nil
 }
 
 // TextOptions controls WriteText rendering.

@@ -489,3 +489,28 @@ func TestPhaseB_HandlesStackFiles(t *testing.T) {
 		t.Errorf("Handles(myPulumi.yaml) = true, want false")
 	}
 }
+
+// Left-issues fix 2026-12-07: high-value Pulumi tokens previously on
+// the sanitized fallback now resolve to canonical types.
+func TestTypemapLeftIssuesAdditions(t *testing.T) {
+	for token, want := range map[string]string{
+		"aws:cognito:UserPool":                   "aws_cognito_user_pool",
+		"aws:apigateway:Authorizer":              "aws_api_gateway_authorizer",
+		"aws:networkfirewall:Firewall":           "aws_networkfirewall_firewall",
+		"azure-native:dbformysql:FlexibleServer": "azurerm_mysql_flexible_server",
+		"azure-native:network:Firewall":          "azurerm_firewall",
+		"gcp:cloudrunv2:Service":                 "google_cloud_run_v2_service",
+		"gcp:cloudbuild:Trigger":                 "google_cloudbuild_trigger",
+	} {
+		if !knownType(token) {
+			t.Errorf("knownType(%q) = false", token)
+		}
+		got, _ := normalizeType(token)
+		if got != want {
+			t.Errorf("normalizeType(%q) = %q, want %q", token, got, want)
+		}
+	}
+	if len(pulumiTypeTable) < 220 {
+		t.Errorf("pulumiTypeTable has %d entries, want at least 220 after additions", len(pulumiTypeTable))
+	}
+}

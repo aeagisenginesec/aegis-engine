@@ -3,6 +3,42 @@
 All notable changes to Aegis are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [2.6.0] - 2026-12-07
+
+### Added
+
+- **CBOM report (`--cbom`, `--cbom-out`).** Cryptographic bill of
+  materials, schema `aegis-cbom/1`: algorithm, key, certificate, TLS,
+  cipher, encryption, KMS, signing and hash attributes classified by
+  quantum risk (classical-asymmetric, pqc-ready, symmetric-or-hash,
+  tls-policy-review, unclassified), with secret material redacted.
+  Closes the PQC-010 deferred item.
+- **SARIF chunking (`--sarif-chunk-size`, `--sarif-out-dir`).** Splits
+  SARIF into complete chunk files of at most N results plus a
+  `chunks.json` manifest, for GitHub code scanning limits. The README
+  claim is now backed by engine code and tests.
+- **CloudFormation and Pulumi typemap coverage.** About 120
+  CloudFormation types and about 160 Pulumi tokens added, including
+  IAM account password policy, KMS grants, Transfer, CodeBuild,
+  Cognito, EMR security configuration, App Runner, Amazon MQ, Azure
+  Synapse, Databricks, Key Vault keys and secrets, and GCP Cloud
+  Functions v2 plus public-invoker IAM members. Inline IAM group
+  policies now synthesize `aws_iam_group_policy` companions.
+
+### Fixed
+
+- **Compliance summaries recomputed after baseline suppression and
+  config exclusions**, so control pass and fail counts reflect the
+  final reported findings.
+
+### Evaluation
+
+- **R8 false positive corpus generated and run** under the frozen
+  protocol plus Addendum 1: 240 projects, 320 traps. Result is a
+  criterion fail, honestly reported in
+  `docs/audit/36_EVAL_R8_REPORT.md`: Aegis FP rate 0.834, Checkov
+  0.795, bootstrap CI includes zero. No tuning on the R8 corpus.
+
 ## [2.5.2] - 2026-12-07
 
 ### Fixed

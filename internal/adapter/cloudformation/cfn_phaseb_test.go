@@ -206,3 +206,48 @@ Resources:
 		t.Fatalf("expected AEGIS-AWS-408 to fire, got %v", ids)
 	}
 }
+
+// Left-issues fix 2026-12-07: high-value CFN types previously dropped
+// as unmapped now resolve to canonical types.
+func TestTypemapLeftIssuesAdditions(t *testing.T) {
+	for cfnType, want := range map[string]string{
+		"AWS::Cognito::UserPool":               "aws_cognito_user_pool",
+		"AWS::CodeBuild::Project":              "aws_codebuild_project",
+		"AWS::ApiGateway::Authorizer":          "aws_api_gateway_authorizer",
+		"AWS::ApiGatewayV2::Route":             "aws_apigatewayv2_route",
+		"AWS::NetworkFirewall::Firewall":       "aws_networkfirewall_firewall",
+		"AWS::AccessAnalyzer::Analyzer":        "aws_accessanalyzer_analyzer",
+		"AWS::Lambda::Permission":              "aws_lambda_permission",
+		"AWS::EKS::FargateProfile":             "aws_eks_fargate_profile",
+		"AWS::Organizations::Account":          "aws_organizations_account",
+		"AWS::CloudFront::OriginAccessControl": "aws_cloudfront_origin_access_control",
+	} {
+		got, ok := cfnTypeToTF(cfnType)
+		if !ok || got != want {
+			t.Errorf("cfnTypeToTF(%q) = %q, %v; want %q", cfnType, got, ok, want)
+		}
+	}
+	if len(cfnToTF) < 180 {
+		t.Errorf("cfnToTF has %d entries, want at least 180 after additions", len(cfnToTF))
+	}
+}
+
+func TestIAMGroupInlinePolicySynthesized(t *testing.T) {
+	src := "AWSTemplateFormatVersion: '2010-09-09'\nResources:\n  Admins:\n    Type: AWS::IAM::Group\n    Properties:\n      GroupName: admins\n      Policies:\n        - PolicyName: inline-admin\n          PolicyDocument:\n            Version: '2012-10-17'\n            Statement:\n              - Effect: Allow\n                Action: '*'\n                Resource: '*'\n"
+	resources, _, err := New().Parse("t.yaml", []byte(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, r := range resources {
+		if r.Type == "aws_iam_group_policy" {
+			found = true
+			if _, ok := r.Attributes["policy"]; !ok {
+				t.Errorf("group policy companion missing policy attribute: %+v", r.Attributes)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("no aws_iam_group_policy companion synthesized, resources=%v", resources)
+	}
+}
