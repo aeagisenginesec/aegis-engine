@@ -35,40 +35,41 @@ including full **attack paths** from the internet to your data stores.
 
 **Latest release: v2.7.1** (2026-12-07), **1,155 active rules**, Go 1.27,
 Linux / macOS / Windows binaries plus a GHCR container image. See
-[What's new in v2.5.x](#whats-new-in-v25x) below.
+[What's new in v2.7.1](#whats-new-in-v271) below.
 
 ---
 
-## What's new in v2.5.x
+## What's new in v2.7.1
 
-v2.5.0, v2.5.1 and v2.5.2 shipped on 2026-12-07.
+Latest release **v2.7.1** shipped 2026-12-07, following v2.7.0 and
+v2.6.0 the same day.
 
-- **Post-quantum cryptography inventory pack.** Seven new checks,
-  AEGIS-PQC-001 to AEGIS-PQC-007, flag classical cryptography with a
-  migration deadline: internet-facing TLS naming no hybrid ML-KEM policy,
-  TLS 1.2 ceiling policies, classical certificate key algorithms, classical
-  asymmetric KMS key specs, SSH classical key-exchange pinning or RSA/ECDSA
-  key pairs, VPN classical DH groups, and classical signing profiles.
-  Inventory wording, never critical, unresolved attributes never fire.
-  Rules grow from 1,148 to **1,155**.
-- **NIST-PQC compliance framework.** New framework mapped to NIST IR 8547
-  categories for all seven PQC rules, plus NIST 800-53 anchors. Frameworks
-  grow from 10 to 11, mapped rules from 951 to 958 of 1,155.
-- **Expanded CIS mappings.** CIS-Kubernetes references grow from 3 to 19,
-  CIS-Docker references from 9 to 16.
-- **SARIF for GitHub code scanning.** Every rule and result now carries
-  tags (severity, `security`, framework and control), plus numeric
-  `security-severity`, `defaultConfiguration.level`, full descriptions,
-  line-independent fingerprints and normalized URIs.
-- **R8 false positive protocol frozen.** 240 fresh projects (120
-  compliant-but-tricky, 80 mixed, 40 clean, 10 trap categories), ground
-  truth hashed before scanning, predeclared win condition, a 0-0 tie is a
-  criterion fail. Corpus generation is next.
-- **Hardened release pipeline.** Container runtime on Alpine 3.24.4,
-  numeric non-root user, ShellCheck, Hadolint and Gitleaks history scan as
-  CI gates, SonarCloud quality gate passing (new-code coverage 99.0%,
-  duplicated lines 2.1%), and the internal quality gate at **364/364**
-  critical and high rules with positive and negative test evidence.
+- **SBOM license data (v2.7.1).** CycloneDX and SPDX SBOMs now carry
+  SPDX license identifiers for known components: HashiCorp providers
+  MPL-2.0, nginx BSD-2-Clause, and a catalog of common providers and
+  container images. Unknown components get no license entry, Aegis
+  never guesses a license.
+- **FOSSA SBOM upload (v2.7.0).** `aegis scan <dir> --fossa` uploads
+  the in-memory CycloneDX 1.6 SBOM to FOSSA through the SBOM import
+  API for license and vulnerability analysis. Token from
+  `FOSSA_API_KEY` only, push-only token sufficient, dry-run preview
+  included. Verified live 2026-12-07: **FOSSA license scan passing,
+  security scan passing, 0 open issues.** See
+  [docs/integrations/fossa.md](docs/integrations/fossa.md).
+- **CBOM report (v2.6.0).** `--cbom` emits a cryptographic bill of
+  materials classified by quantum risk, secret material redacted.
+- **SARIF chunking (v2.6.0).** `--sarif-chunk-size` splits SARIF into
+  complete chunk files plus a manifest for GitHub code scanning limits.
+- **Deeper CloudFormation and Pulumi coverage (v2.6.0).** About 120
+  CloudFormation types and about 160 Pulumi tokens added, compliance
+  summaries recomputed after baseline suppression.
+- **Post-quantum pack and NIST-PQC framework (v2.5.x).** Seven checks
+  AEGIS-PQC-001 to 007, 11 compliance frameworks, expanded CIS
+  Kubernetes and Docker mappings, SARIF tags and security-severity.
+- **R8 false positive evaluation run and honestly reported.** 240
+  projects, Aegis FP rate 0.834 vs Checkov 0.795, bootstrap CI
+  includes zero, criterion fail. No tuning on the R8 corpus. See
+  [docs/audit/36_EVAL_R8_REPORT.md](docs/audit/36_EVAL_R8_REPORT.md).
 
 Full list: [CHANGELOG.md](CHANGELOG.md).
 
@@ -169,7 +170,8 @@ phased shadow → gate → cutover adoption path:
 ./aegis scan ./my-infra --format=sarif > aegis.sarif      # GitHub code scanning
 ./aegis scan ./my-infra --format=html > report.html        # standalone attestation report
 ./aegis scan ./my-infra --compliance=all                  # posture per framework
-./aegis scan ./my-infra --sbom spdx-json                # SPDX 2.3 dependency inventory (see docs/SBOM.md)
+./aegis scan ./my-infra --sbom spdx-json                # SPDX 2.3 dependency inventory with license data (see docs/SBOM.md)
+./aegis scan ./my-infra --cbom                          # cryptographic bill of materials, quantum risk classified
 ./aegis scan ./my-infra --webhook https://siem.example.com/hook  # POST the JSON report to SIEM/SOAR (see docs/WEBHOOK.md)
 ./aegis scan ./my-infra --fossa                          # upload CycloneDX SBOM to FOSSA (see docs/integrations/fossa.md)
 ./aegis fix ./my-infra                                    # safe fixes (dry run by default)
@@ -271,7 +273,12 @@ inventory: [docs/COVERAGE_MATRIX.md](docs/COVERAGE_MATRIX.md)
 - **SIEM/SOAR webhook** (`--webhook`): POST the JSON report to an HTTPS endpoint after a scan; see [docs/WEBHOOK.md](docs/WEBHOOK.md)
 - **SBOM generation** (`--sbom spdx-json|cyclonedx-json`): SPDX 2.3 /
   CycloneDX 1.6 dependency inventory of the scanned project
-  (providers, modules, base images); see [docs/SBOM.md](docs/SBOM.md)
+  (providers, modules, base images) with SPDX license identifiers
+  for known components, unknown stays blank; see
+  [docs/SBOM.md](docs/SBOM.md)
+- **CBOM generation** (`--cbom`): cryptographic bill of materials,
+  algorithms, keys, certificates and TLS classified by quantum risk,
+  secret material redacted
 - **FOSSA upload** (`--fossa`): push the CycloneDX SBOM to FOSSA for
   license and vulnerability analysis; token via `FOSSA_API_KEY`,
   dry-run preview included; see
@@ -288,9 +295,9 @@ inventory: [docs/COVERAGE_MATRIX.md](docs/COVERAGE_MATRIX.md)
 
 ## What's next
 
-- **R8 fresh blind evaluation**: protocol frozen for a 240-project corpus
-  to settle the false-positive question where Checkov slips and Aegis does
-  not. Corpus generation and the run are next.
+- **R9 false positive evaluation**: concept-level adjudication and
+  hygiene-complete traps on a fresh corpus, predeclared after the
+  honest R8 criterion fail. No tuning on R8.
 - **Closing the last gaps**: the 17 findings Aegis still misses on R7, led
   by hard-coded secrets in Bicep parameter files and public RDS snapshots.
 - **ARM & Bicep depth**: the two formats where Checkov still leads, now the
@@ -309,7 +316,7 @@ inventory: [docs/COVERAGE_MATRIX.md](docs/COVERAGE_MATRIX.md)
 - [Attack paths](docs/PHASE3_ATTACK_PATHS.md) · [Production hardening](docs/PHASE4_PRODUCTION.md)
 - [Final verdict](docs/FINAL_VERDICT.md): the honest comparison
 - [Checkov comparison](docs/CHECKOV_COMPARISON.md): head-to-head detail
-- Release notes: [v2.7.1](https://github.com/segfaultshade/aegis-engine/releases/tag/v2.7.1) · [v2.5.2](https://github.com/segfaultshade/aegis-engine/releases/tag/v2.5.2) · [v2.4.0](https://github.com/segfaultshade/aegis-engine/releases/tag/v2.4.0) · [v2.0.0](docs/audit/16_RELEASE_NOTES_v2.0.0.md) · [v1.0.0](docs/RELEASE_NOTES_v1.0.0.md)
+- Release notes: [v2.7.1](https://github.com/segfaultshade/aegis-engine/releases/tag/v2.7.1) · [v2.7.0](https://github.com/segfaultshade/aegis-engine/releases/tag/v2.7.0) · [v2.6.0](https://github.com/segfaultshade/aegis-engine/releases/tag/v2.6.0) · [v2.5.2](https://github.com/segfaultshade/aegis-engine/releases/tag/v2.5.2) · [v2.4.0](https://github.com/segfaultshade/aegis-engine/releases/tag/v2.4.0) · [v2.0.0](docs/audit/16_RELEASE_NOTES_v2.0.0.md) · [v1.0.0](docs/RELEASE_NOTES_v1.0.0.md)
 
 ## Project layout
 
@@ -325,7 +332,7 @@ internal/remediation/ safe auto-fix with IAM/networking blocklist
 internal/graph/       resource relationship graph
 internal/report/      text / JSON / SARIF / HTML renderers (secrets redacted)
 internal/webhook/     SIEM/SOAR webhook delivery (HTTPS, Bearer, bounded retry)
-internal/sbom/        SBOM generation (SPDX 2.3 / CycloneDX 1.6)
+internal/sbom/        SBOM generation with license catalog (SPDX 2.3 / CycloneDX 1.6)
 internal/fossa/       FOSSA SBOM import upload (signed URL, Bearer token)
 benchmark/            held-out corpus generator + raw results
 docs/                 coverage matrix, validation, release notes
