@@ -134,3 +134,38 @@ func TestComplianceMap_RuleIDsExist(t *testing.T) {
 		}
 	}
 }
+
+func TestComplianceControls(t *testing.T) {
+	controls := ComplianceControls("CIS-AWS-1.5")
+	if len(controls) == 0 {
+		t.Fatal("expected CIS-AWS-1.5 controls")
+	}
+	for i := 1; i < len(controls); i++ {
+		if controls[i-1] >= controls[i] {
+			t.Fatalf("controls not sorted distinct: %v", controls)
+		}
+	}
+	if got := ComplianceControls("NO-SUCH-FRAMEWORK"); len(got) != 0 {
+		t.Errorf("unknown framework: want 0 controls, got %v", got)
+	}
+	// PQC rules map to NIST-PQC, never to a CIS framework.
+	pqcControls := ComplianceControls("NIST-PQC")
+	if len(pqcControls) == 0 {
+		t.Error("expected NIST-PQC controls from PQC pack mappings")
+	}
+	for _, id := range []string{"AEGIS-PQC-001", "AEGIS-PQC-002", "AEGIS-PQC-003",
+		"AEGIS-PQC-004", "AEGIS-PQC-005", "AEGIS-PQC-006", "AEGIS-PQC-007"} {
+		found := false
+		for _, r := range ComplianceFor(id) {
+			if r.Framework == "NIST-PQC" {
+				found = true
+			}
+			if len(r.Framework) >= 3 && r.Framework[:3] == "CIS" {
+				t.Errorf("%s must not map to CIS framework %s", id, r.Framework)
+			}
+		}
+		if !found {
+			t.Errorf("%s missing NIST-PQC mapping", id)
+		}
+	}
+}

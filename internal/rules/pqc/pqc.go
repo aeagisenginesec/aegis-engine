@@ -26,16 +26,34 @@ import (
 // PackName identifies the post-quantum rule pack.
 const PackName = "aegis-pqc"
 
+// ruleMeta carries the boilerplate every PQC rule shares, so each rule
+// type only defines its Check logic.
+type ruleMeta struct {
+	id       string
+	title    string
+	desc     string
+	severity ir.Severity
+	types    []string
+}
+
+func (m ruleMeta) ID() string            { return m.id }
+func (m ruleMeta) Title() string         { return m.title }
+func (m ruleMeta) Description() string   { return m.desc }
+func (m ruleMeta) Severity() ir.Severity { return m.severity }
+func (m ruleMeta) AppliesTo(resType string) bool {
+	for _, t := range m.types {
+		if t == resType {
+			return true
+		}
+	}
+	return false
+}
+
 // Rules returns every PQC rule in ID order.
 func Rules() []ir.Rule {
 	return []ir.Rule{
-		tlsNoPQCHybrid{},
-		tls12Ceiling{},
-		certClassicalKey{},
-		kmsClassicalAsymmetric{},
-		sshClassicalKex{},
-		vpnClassicalDH{},
-		signerClassical{},
+		rulePQC001, rulePQC002, rulePQC003, rulePQC004,
+		rulePQC005, rulePQC006, rulePQC007,
 	}
 }
 
@@ -69,6 +87,59 @@ func finding(rule ir.Rule, r ir.Resource, attr string, span ir.Span, actual, exp
 			Expected:  expected,
 		},
 	}
+}
+
+// one wraps a single finding as a result slice.
+func one(rule ir.Rule, r ir.Resource, attr string, span ir.Span, actual, expected string) []ir.Finding {
+	return []ir.Finding{finding(rule, r, attr, span, actual, expected)}
+}
+
+// attrFinding fires when the first present attribute among attrs is
+// known and matches. Unresolved or absent attributes never fire.
+func attrFinding(rule ir.Rule, r ir.Resource, attrs []string, expected string, match func(string) bool) []ir.Finding {
+	for _, attr := range attrs {
+		val, span, present, known := getString(r, attr)
+		if !present {
+			continue
+		}
+		if !known || !match(val) {
+			return nil
+		}
+		return one(rule, r, attr, span, val, expected)
+	}
+	return nil
+}
+
+// nestedString walks nested map attributes, for example
+// spec.privateKey.algorithm on a cert-manager Certificate.
+func nestedString(r ir.Resource, path ...string) (string, ir.Span, bool) {
+	v, ok := r.Attributes[path[0]]
+	if !ok {
+		return "", ir.Span{}, false
+	}
+	for _, key := range path[1:] {
+		m, known := v.AsMap()
+		if !known {
+			return "", ir.Span{}, false
+		}
+		v, ok = m[key]
+		if !ok {
+			return "", ir.Span{}, false
+		}
+	}
+	str, known := v.AsString()
+	return str, v.Span, known
+}
+
+// containsAnyFold reports whether s contains any substring, case folded.
+func containsAnyFold(s string, subs ...string) bool {
+	upper := strings.ToUpper(s)
+	for _, sub := range subs {
+		if strings.Contains(upper, strings.ToUpper(sub)) {
+			return true
+		}
+	}
+	return false
 }
 
 // lbInternal maps load balancer address to its internal flag. Absent
@@ -136,26 +207,23 @@ func isTLSListener(r ir.Resource) bool {
 // AEGIS-PQC-001: internet-facing TLS with no PQC hybrid policy named in IaC
 // ---------------------------------------------------------------------------
 
-type tlsNoPQCHybrid struct{}
+type tlsNoPQCHybrid struct{ ruleMeta }
 
-func (tlsNoPQCHybrid) ID() string { return "AEGIS-PQC-001" }
-func (tlsNoPQCHybrid) Title() string {
-	return "Internet-facing TLS endpoint names no post-quantum hybrid policy"
-}
-func (tlsNoPQCHybrid) Description() string {
-	return "An internet-facing TLS listener whose ssl_policy names no hybrid " +
+var rulePQC001 = tlsNoPQCHybrid{ruleMeta{
+	id:    "AEGIS-PQC-001",
+	title: "Internet-facing TLS endpoint names no post-quantum hybrid policy",
+	desc: "An internet-facing TLS listener whose ssl_policy names no hybrid " +
 		"ML-KEM key exchange. IaC cannot prove what the provider negotiates " +
 		"server-side, so this is an inventory finding: record the endpoint " +
 		"in the cryptographic inventory and plan hybrid key exchange before " +
-		"the NIST 2030 deprecation deadline."
-}
-func (tlsNoPQCHybrid) Severity() ir.Severity { return ir.SeverityMedium }
-func (tlsNoPQCHybrid) AppliesTo(resType string) bool {
-	return resType == "aws_lb_listener" || resType == "aws_alb_listener"
-}
+		"the NIST 2030 deprecation deadline.",
+	severity: ir.SeverityMedium,
+	types:    []string{"aws_lb_listener", "aws_alb_listener"},
+}}
+
 func (tlsNoPQCHybrid) Check(ir.Resource) []ir.Finding { return nil }
 
-var _ ir.CrossResourceRule = tlsNoPQCHybrid{}
+var _ ir.CrossResourceRule = rulePQC001
 
 func (s tlsNoPQCHybrid) CheckAll(resources []ir.Resource) []ir.Finding {
 	lbs := lbInternal(resources)
@@ -173,8 +241,7 @@ func (s tlsNoPQCHybrid) CheckAll(resources []ir.Resource) []ir.Finding {
 		}
 		actual := "absent (provider default policy, no hybrid ML-KEM named)"
 		if present {
-			upper := strings.ToUpper(policy)
-			if strings.Contains(upper, "MLKEM") || strings.Contains(upper, "HYBRID") || strings.Contains(upper, "PQ") {
+			if containsAnyFold(policy, "MLKEM", "HYBRID", "PQ") {
 				continue
 			}
 			actual = policy
@@ -189,31 +256,23 @@ func (s tlsNoPQCHybrid) CheckAll(resources []ir.Resource) []ir.Finding {
 // AEGIS-PQC-002: TLS 1.2 ceiling policy blocks TLS 1.3 and PQC groups
 // ---------------------------------------------------------------------------
 
-type tls12Ceiling struct{}
+type tls12Ceiling struct{ ruleMeta }
 
-func (tls12Ceiling) ID() string { return "AEGIS-PQC-002" }
-func (tls12Ceiling) Title() string {
-	return "TLS policy caps negotiation at TLS 1.2"
-}
-func (tls12Ceiling) Description() string {
-	return "A TLS policy whose name encodes a TLS 1.2 ceiling (for example " +
+var rulePQC002 = tls12Ceiling{ruleMeta{
+	id:    "AEGIS-PQC-002",
+	title: "TLS policy caps negotiation at TLS 1.2",
+	desc: "A TLS policy whose name encodes a TLS 1.2 ceiling (for example " +
 		"ELBSecurityPolicy-TLS-1-2-2017-01 or API Gateway TLS_1_2) cannot " +
 		"negotiate TLS 1.3, which post-quantum hybrid key exchange requires. " +
 		"Floor policies such as CloudFront minimum_protocol_version do not " +
-		"fire: they permit newer versions."
-}
-func (tls12Ceiling) Severity() ir.Severity { return ir.SeverityHigh }
-func (tls12Ceiling) AppliesTo(resType string) bool {
-	switch resType {
-	case "aws_lb_listener", "aws_alb_listener",
-		"aws_api_gateway_domain_name", "aws_apigatewayv2_domain_name":
-		return true
-	}
-	return false
-}
+		"fire: they permit newer versions.",
+	severity: ir.SeverityHigh,
+	types:    []string{"aws_lb_listener", "aws_alb_listener", "aws_api_gateway_domain_name", "aws_apigatewayv2_domain_name"},
+}}
+
 func (tls12Ceiling) Check(ir.Resource) []ir.Finding { return nil }
 
-var _ ir.CrossResourceRule = tls12Ceiling{}
+var _ ir.CrossResourceRule = rulePQC002
 
 // tls12CeilingPolicy reports whether a policy name caps TLS at 1.2.
 // TLS13-1-2 policies allow 1.3 and never fire.
@@ -271,22 +330,18 @@ func (s tls12Ceiling) CheckAll(resources []ir.Resource) []ir.Finding {
 // AEGIS-PQC-003: certificate with classical key algorithm (inventory)
 // ---------------------------------------------------------------------------
 
-type certClassicalKey struct{}
+type certClassicalKey struct{ ruleMeta }
 
-func (certClassicalKey) ID() string { return "AEGIS-PQC-003" }
-func (certClassicalKey) Title() string {
-	return "Certificate uses a classical key algorithm"
-}
-func (certClassicalKey) Description() string {
-	return "A certificate whose key algorithm is RSA or ECDSA. Certificate " +
+var rulePQC003 = certClassicalKey{ruleMeta{
+	id:    "AEGIS-PQC-003",
+	title: "Certificate uses a classical key algorithm",
+	desc: "A certificate whose key algorithm is RSA or ECDSA. Certificate " +
 		"validity is not present in IaC, so this is an inventory finding for " +
 		"migration planning before the NIST 2030 deprecation deadline, not " +
-		"a claim about expiry."
-}
-func (certClassicalKey) Severity() ir.Severity { return ir.SeverityMedium }
-func (certClassicalKey) AppliesTo(resType string) bool {
-	return resType == "aws_acm_certificate" || resType == "k8s_Certificate"
-}
+		"a claim about expiry.",
+	severity: ir.SeverityMedium,
+	types:    []string{"aws_acm_certificate"},
+}}
 
 func classicalKeyAlgorithm(algo string) bool {
 	a := strings.ToUpper(strings.TrimSpace(algo))
@@ -295,107 +350,62 @@ func classicalKeyAlgorithm(algo string) bool {
 }
 
 func (s certClassicalKey) Check(r ir.Resource) []ir.Finding {
+	const expected = "tracked in the cryptographic inventory with a post-quantum migration plan"
 	if r.Type == "aws_acm_certificate" {
-		algo, span, present, known := getString(r, "key_algorithm")
-		if !present || !known || !classicalKeyAlgorithm(algo) {
-			return nil
-		}
-		return []ir.Finding{finding(s, r, "key_algorithm", span, algo,
-			"tracked in the cryptographic inventory with a post-quantum migration plan")}
+		return attrFinding(s, r, []string{"key_algorithm"}, expected, classicalKeyAlgorithm)
 	}
 	// cert-manager Certificate: spec.privateKey.algorithm
-	spec, ok := r.Attributes["spec"]
-	if !ok {
-		return nil
-	}
-	specMap, known := spec.AsMap()
-	if !known {
-		return nil
-	}
-	pk, ok := specMap["privateKey"]
-	if !ok {
-		return nil
-	}
-	pkMap, known := pk.AsMap()
-	if !known {
-		return nil
-	}
-	algoVal, ok := pkMap["algorithm"]
-	if !ok {
-		return nil
-	}
-	algo, known := algoVal.AsString()
+	algo, span, known := nestedString(r, "spec", "privateKey", "algorithm")
 	if !known || !classicalKeyAlgorithm(algo) {
 		return nil
 	}
-	return []ir.Finding{finding(s, r, "spec.privateKey.algorithm", algoVal.Span, algo,
-		"tracked in the cryptographic inventory with a post-quantum migration plan")}
+	return one(s, r, "spec.privateKey.algorithm", span, algo, expected)
 }
 
 // ---------------------------------------------------------------------------
 // AEGIS-PQC-004: KMS key with classical asymmetric spec
 // ---------------------------------------------------------------------------
 
-type kmsClassicalAsymmetric struct{}
+type kmsClassicalAsymmetric struct{ ruleMeta }
 
-func (kmsClassicalAsymmetric) ID() string { return "AEGIS-PQC-004" }
-func (kmsClassicalAsymmetric) Title() string {
-	return "KMS key uses a classical asymmetric algorithm"
-}
-func (kmsClassicalAsymmetric) Description() string {
-	return "An aws_kms_key whose key spec is RSA, ECC or SM2 is not quantum " +
+var rulePQC004 = kmsClassicalAsymmetric{ruleMeta{
+	id:    "AEGIS-PQC-004",
+	title: "KMS key uses a classical asymmetric algorithm",
+	desc: "An aws_kms_key whose key spec is RSA, ECC or SM2 is not quantum " +
 		"resistant. Inventory it for migration before the NIST 2030 " +
 		"deprecation deadline. An absent spec is SYMMETRIC_DEFAULT " +
 		"(AES-256) and does not fire. Automatic rotation is not available " +
-		"for asymmetric keys, so rotation is not part of this check."
-}
-func (kmsClassicalAsymmetric) Severity() ir.Severity { return ir.SeverityMedium }
-func (kmsClassicalAsymmetric) AppliesTo(resType string) bool {
-	return resType == "aws_kms_key"
-}
+		"for asymmetric keys, so rotation is not part of this check.",
+	severity: ir.SeverityMedium,
+	types:    []string{"aws_kms_key"},
+}}
 
 func (s kmsClassicalAsymmetric) Check(r ir.Resource) []ir.Finding {
-	attr := "customer_master_key_spec"
-	spec, span, present, known := getString(r, attr)
-	if !present {
-		attr = "key_spec"
-		spec, span, present, known = getString(r, attr)
-	}
-	if !present || !known {
-		return nil
-	}
-	upper := strings.ToUpper(strings.TrimSpace(spec))
-	if !(strings.HasPrefix(upper, "RSA_") || strings.HasPrefix(upper, "ECC_") || upper == "SM2") {
-		return nil
-	}
-	return []ir.Finding{finding(s, r, attr, span, spec,
-		"tracked in the cryptographic inventory with a migration plan before 2030")}
+	return attrFinding(s, r,
+		[]string{"customer_master_key_spec", "key_spec"},
+		"tracked in the cryptographic inventory with a migration plan before 2030",
+		func(spec string) bool {
+			upper := strings.ToUpper(strings.TrimSpace(spec))
+			return strings.HasPrefix(upper, "RSA_") || strings.HasPrefix(upper, "ECC_") || upper == "SM2"
+		})
 }
 
 // ---------------------------------------------------------------------------
 // AEGIS-PQC-005: SSH pinned to classical key exchange, or classical auth key
 // ---------------------------------------------------------------------------
 
-type sshClassicalKex struct{}
+type sshClassicalKex struct{ ruleMeta }
 
-func (sshClassicalKex) ID() string { return "AEGIS-PQC-005" }
-func (sshClassicalKex) Title() string {
-	return "SSH is pinned to classical cryptography"
-}
-func (sshClassicalKex) Description() string {
-	return "Explicit SSH configuration naming only classical key exchange " +
+var rulePQC005 = sshClassicalKex{ruleMeta{
+	id:    "AEGIS-PQC-005",
+	title: "SSH is pinned to classical cryptography",
+	desc: "Explicit SSH configuration naming only classical key exchange " +
 		"groups, or an aws_key_pair with an RSA or ECDSA public key. Absence " +
 		"of KexAlgorithms does not fire: current OpenSSH defaults already " +
-		"offer a hybrid post-quantum group. Only explicit pinning is evidence."
-}
-func (sshClassicalKex) Severity() ir.Severity { return ir.SeverityMedium }
-func (sshClassicalKex) AppliesTo(resType string) bool {
-	switch resType {
-	case "aws_key_pair", "aws_instance", "aws_launch_template":
-		return true
-	}
-	return false
-}
+		"offer a hybrid post-quantum group. Only explicit pinning is evidence.",
+	severity: ir.SeverityMedium,
+	types:    []string{"aws_key_pair", "aws_instance", "aws_launch_template"},
+}}
 
 func (s sshClassicalKex) Check(r ir.Resource) []ir.Finding {
 	if r.Type == "aws_key_pair" {
@@ -406,8 +416,8 @@ func (s sshClassicalKex) Check(r ir.Resource) []ir.Finding {
 		lower := strings.ToLower(strings.TrimSpace(pub))
 		if strings.HasPrefix(lower, "ssh-rsa") || strings.HasPrefix(lower, "ecdsa-") {
 			keyType := strings.Fields(lower)[0]
-			return []ir.Finding{finding(s, r, "public_key", span, keyType,
-				"an Ed25519 or post-quantum ready authentication key, tracked in the cryptographic inventory")}
+			return one(s, r, "public_key", span, keyType,
+				"an Ed25519 or post-quantum ready authentication key, tracked in the cryptographic inventory")
 		}
 		return nil
 	}
@@ -432,8 +442,8 @@ func (s sshClassicalKex) Check(r ir.Resource) []ir.Finding {
 			if strings.Contains(lower, "sntrup761") || strings.Contains(lower, "mlkem") {
 				return nil
 			}
-			return []ir.Finding{finding(s, r, attr, v.Span, trimmed,
-				"KexAlgorithms including a hybrid post-quantum group such as sntrup761x25519-sha512 or mlkem768x25519-sha256")}
+			return one(s, r, attr, v.Span, trimmed,
+				"KexAlgorithms including a hybrid post-quantum group such as sntrup761x25519-sha512 or mlkem768x25519-sha256")
 		}
 	}
 	return nil
@@ -443,22 +453,18 @@ func (s sshClassicalKex) Check(r ir.Resource) []ir.Finding {
 // AEGIS-PQC-006: VPN tunnel with classical DH groups
 // ---------------------------------------------------------------------------
 
-type vpnClassicalDH struct{}
+type vpnClassicalDH struct{ ruleMeta }
 
-func (vpnClassicalDH) ID() string { return "AEGIS-PQC-006" }
-func (vpnClassicalDH) Title() string {
-	return "VPN tunnel uses classical Diffie-Hellman groups"
-}
-func (vpnClassicalDH) Description() string {
-	return "An aws_vpn_connection naming Diffie-Hellman groups for IKE phase 1 " +
+var rulePQC006 = vpnClassicalDH{ruleMeta{
+	id:    "AEGIS-PQC-006",
+	title: "VPN tunnel uses classical Diffie-Hellman groups",
+	desc: "An aws_vpn_connection naming Diffie-Hellman groups for IKE phase 1 " +
 		"or phase 2. Every DH group AWS offers today is classical, so an " +
 		"explicit list is inventory evidence for post-quantum migration " +
-		"planning. Absent attributes do not fire in this version."
-}
-func (vpnClassicalDH) Severity() ir.Severity { return ir.SeverityMedium }
-func (vpnClassicalDH) AppliesTo(resType string) bool {
-	return resType == "aws_vpn_connection"
-}
+		"planning. Absent attributes do not fire in this version.",
+	severity: ir.SeverityMedium,
+	types:    []string{"aws_vpn_connection"},
+}}
 
 func (s vpnClassicalDH) Check(r ir.Resource) []ir.Finding {
 	attrs := []string{
@@ -486,9 +492,9 @@ func (s vpnClassicalDH) Check(r ir.Resource) []ir.Finding {
 		if len(groups) == 0 {
 			continue
 		}
-		return []ir.Finding{finding(s, r, attr, v.Span,
+		return one(s, r, attr, v.Span,
 			"DH groups "+strings.Join(groups, ", "),
-			"tracked in the cryptographic inventory; prefer IKEv2 with a post-quantum key exchange when AWS offers one")}
+			"tracked in the cryptographic inventory; prefer IKEv2 with a post-quantum key exchange when AWS offers one")
 	}
 	return nil
 }
@@ -501,31 +507,20 @@ func formatNumber(f float64) string {
 // AEGIS-PQC-007: signing profile with classical algorithm (inventory)
 // ---------------------------------------------------------------------------
 
-type signerClassical struct{}
+type signerClassical struct{ ruleMeta }
 
-func (signerClassical) ID() string { return "AEGIS-PQC-007" }
-func (signerClassical) Title() string {
-	return "Signing profile uses a classical signature algorithm"
-}
-func (signerClassical) Description() string {
-	return "An aws_signer_signing_profile whose platform encodes an RSA or " +
+var rulePQC007 = signerClassical{ruleMeta{
+	id:    "AEGIS-PQC-007",
+	title: "Signing profile uses a classical signature algorithm",
+	desc: "An aws_signer_signing_profile whose platform encodes an RSA or " +
 		"ECDSA signature algorithm. Low severity inventory: signatures need " +
-		"migration planning, but classical signatures are not broken today."
-}
-func (signerClassical) Severity() ir.Severity { return ir.SeverityLow }
-func (signerClassical) AppliesTo(resType string) bool {
-	return resType == "aws_signer_signing_profile"
-}
+		"migration planning, but classical signatures are not broken today.",
+	severity: ir.SeverityLow,
+	types:    []string{"aws_signer_signing_profile"},
+}}
 
 func (s signerClassical) Check(r ir.Resource) []ir.Finding {
-	platform, span, present, known := getString(r, "platform_id")
-	if !present || !known {
-		return nil
-	}
-	upper := strings.ToUpper(platform)
-	if strings.Contains(upper, "RSA") || strings.Contains(upper, "ECDSA") {
-		return []ir.Finding{finding(s, r, "platform_id", span, platform,
-			"tracked in the cryptographic inventory with a post-quantum signing migration plan")}
-	}
-	return nil
+	return attrFinding(s, r, []string{"platform_id"},
+		"tracked in the cryptographic inventory with a post-quantum signing migration plan",
+		func(platform string) bool { return containsAnyFold(platform, "RSA", "ECDSA") })
 }

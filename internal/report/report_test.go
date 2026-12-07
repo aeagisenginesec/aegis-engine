@@ -462,3 +462,94 @@ func TestWriteSARIFPartialFingerprints(t *testing.T) {
 		t.Errorf("fingerprint did not change when the line moved")
 	}
 }
+
+func TestSarifURI(t *testing.T) {
+	cases := map[string]string{
+		"":                  "unknown",
+		"./main.tf":         "main.tf",
+		"dir\\main.tf":      "dir/main.tf",
+		"main.tf":           "main.tf",
+		"/nonexistent/x.tf": "/nonexistent/x.tf",
+	}
+	for in, want := range cases {
+		if got := sarifURI(in); got != want {
+			t.Errorf("sarifURI(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestClampMin1(t *testing.T) {
+	for in, want := range map[int]int{-5: 1, 0: 1, 1: 1, 7: 7} {
+		if got := clampMin1(in); got != want {
+			t.Errorf("clampMin1(%d) = %d, want %d", in, got, want)
+		}
+	}
+}
+
+func TestSecuritySeverity(t *testing.T) {
+	cases := map[ir.Severity]string{
+		ir.SeverityCritical: "9.5",
+		ir.SeverityHigh:     "8.0",
+		ir.SeverityMedium:   "5.5",
+		ir.SeverityLow:      "2.0",
+		ir.SeverityInfo:     "1.0",
+	}
+	for sev, want := range cases {
+		if got := securitySeverity(sev); got != want {
+			t.Errorf("securitySeverity(%s) = %s, want %s", sev, got, want)
+		}
+	}
+}
+
+func TestWriteSARIFEmptyAndRuleUnion(t *testing.T) {
+	var buf bytes.Buffer
+	if err := WriteSARIF(&buf, ir.ScanResult{}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(buf.String(), `"rules": []`) || !strings.Contains(buf.String(), `"results": []`) {
+		t.Errorf("empty SARIF must carry empty arrays, got %s", buf.String())
+	}
+	// Same rule twice with different controls: rule tags are the union,
+	// help carries remediation, helpUri carries the first reference.
+	res := sampleResult()
+	res.Findings[0].Remediation = "Set the ACL to private."
+	res.Findings[0].References = []string{"https://example.com/s3-acl"}
+	res.Findings[0].Compliance = []ir.ComplianceRef{{Framework: "CIS-AWS-1.5", Control: "2.1.1"}}
+	dup := res.Findings[0]
+	dup.Resource = "aws_s3_bucket.other"
+	dup.Compliance = []ir.ComplianceRef{{Framework: "NIST-800-53", Control: "AC-4"}}
+	res.Findings = append(res.Findings, dup)
+	buf.Reset()
+	if err := WriteSARIF(&buf, res); err != nil {
+		t.Fatal(err)
+	}
+	var log map[string]any
+	if err := json.Unmarshal(buf.Bytes(), &log); err != nil {
+		t.Fatal(err)
+	}
+	rules := log["runs"].([]any)[0].(map[string]any)["tool"].(map[string]any)["driver"].(map[string]any)["rules"].([]any)
+	if len(rules) != 2 {
+		t.Fatalf("want 2 deduplicated rules, got %d", len(rules))
+	}
+	rule0 := rules[0].(map[string]any)
+	tags := rule0["properties"].(map[string]any)["tags"].([]any)
+	joined := ""
+	for _, tag := range tags {
+		joined += tag.(string) + " "
+	}
+	for _, want := range []string{"CIS-AWS-1.5:2.1.1", "NIST-800-53:AC-4", "severity:high"} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("rule union tags %q missing %q", joined, want)
+		}
+	}
+	if rule0["helpUri"] != "https://example.com/s3-acl" {
+		t.Errorf("helpUri = %v", rule0["helpUri"])
+	}
+	help := rule0["help"].(map[string]any)["text"].(string)
+	if !strings.Contains(help, "How to fix:") || !strings.Contains(help, "Set the ACL to private.") {
+		t.Errorf("help missing remediation: %q", help)
+	}
+	if rule0["properties"].(map[string]any)["security-severity"] != "8.0" {
+		t.Errorf("security-severity = %v", rule0["properties"])
+	}
+}
