@@ -22,6 +22,7 @@ import (
 	packgcp "aegis/internal/rules/gcp"
 	packk8s "aegis/internal/rules/k8s"
 	packoci "aegis/internal/rules/oci"
+	packpqc "aegis/internal/rules/pqc"
 	packsupplychain "aegis/internal/rules/supplychain"
 	packterraform "aegis/internal/rules/terraform"
 )
@@ -194,6 +195,29 @@ func buildTypeIDMap(moduleRoot string) map[string]map[string]string {
 		}
 		dir := filepath.Dir(path)
 		for _, decl := range f.Decls {
+			// Package-level rule variables whose ID lives in an embedded
+			// metadata struct (e.g. var rulePQC002 = tls12Ceiling{ruleMeta{
+			// id: "AEGIS-PQC-002", ...}}): map the variable name to its ID
+			// so tests calling rulePQC002.CheckAll(...) attribute evidence.
+			if gd, ok := decl.(*ast.GenDecl); ok && gd.Tok == token.VAR {
+				for _, spec := range gd.Specs {
+					vs, ok := spec.(*ast.ValueSpec)
+					if !ok {
+						continue
+					}
+					for i, name := range vs.Names {
+						if i >= len(vs.Values) {
+							continue
+						}
+						if id := embeddedRuleID(vs.Values[i]); id != "" {
+							if out[dir] == nil {
+								out[dir] = map[string]string{}
+							}
+							out[dir][name.Name] = id
+						}
+					}
+				}
+			}
 			fd, ok := decl.(*ast.FuncDecl)
 			if !ok || fd.Name.Name != "ID" || fd.Recv == nil || len(fd.Recv.List) != 1 || fd.Body == nil {
 				continue
@@ -233,6 +257,29 @@ func buildTypeIDMap(moduleRoot string) map[string]map[string]string {
 	return out
 }
 
+// embeddedRuleID returns the rule ID from a composite literal carrying an
+// id: "AEGIS-..." field, searching nested composites (embedded metadata).
+func embeddedRuleID(e ast.Expr) string {
+	id := ""
+	ast.Inspect(e, func(n ast.Node) bool {
+		kv, ok := n.(*ast.KeyValueExpr)
+		if !ok {
+			return true
+		}
+		key, ok := kv.Key.(*ast.Ident)
+		if !ok || key.Name != "id" {
+			return true
+		}
+		if bl, ok := kv.Value.(*ast.BasicLit); ok && bl.Kind == token.STRING {
+			if v, err := strconv.Unquote(bl.Value); err == nil && idPattern.MatchString(v) {
+				id = v
+			}
+		}
+		return id == ""
+	})
+	return id
+}
+
 // buildPackIDMap returns pack directory base name -> set of rule IDs offered
 // by that pack, used to attribute pack-wide shared negative tests.
 func buildPackIDMap() map[string]map[string]bool {
@@ -245,6 +292,7 @@ func buildPackIDMap() map[string]map[string]bool {
 		"gcp":         packgcp.Rules(),
 		"k8s":         packk8s.Rules(),
 		"oci":         packoci.Rules(),
+		"pqc":         packpqc.Rules(),
 		"supplychain": packsupplychain.Rules(),
 		"terraform":   packterraform.Rules(),
 	}
@@ -501,6 +549,9 @@ func unwrapComposite(e ast.Expr) *ast.CompositeLit {
 // rule type count, so fixtures like ir.Value{...} never attribute.
 func (a *funcAnalyzer) ruleTypeOfCall(c *ast.CallExpr) string {
 	if se, ok := c.Fun.(*ast.SelectorExpr); ok {
+		if id, ok := se.X.(*ast.Ident); ok && a.idx.typeMap[id.Name] != "" {
+			return id.Name
+		}
 		if cl := unwrapComposite(se.X); cl != nil {
 			if t := compositeTypeName(cl); a.idx.typeMap[t] != "" {
 				return t
