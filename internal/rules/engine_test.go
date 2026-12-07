@@ -135,8 +135,8 @@ func TestDefaultRegistry_HasAllPacks(t *testing.T) {
 	//   AEGIS-COMPOSE-009 host network split out of COMPOSE-003).
 	// + 8 Phase B rules (AEGIS-AZURE-315/316, AEGIS-GCP-295, AEGIS-K8S-033,
 	//   AEGIS-AWS-860, AEGIS-COMPOSE-010, AEGIS-DOCKER-038, AEGIS-SC-010).
-	if len(all) != 1148 {
-		t.Fatalf("default registry should wire 1148 rules, got %d", len(all))
+	if len(all) != 1155 {
+		t.Fatalf("default registry should wire 1155 rules, got %d", len(all))
 	}
 	ids := map[string]bool{}
 	for _, r := range all {

@@ -1,11 +1,11 @@
 # Compliance Framework Mappings
 
-Aegis maps rule violations to controls in ten compliance frameworks.
+Aegis maps rule violations to controls in eleven compliance frameworks.
 Mappings live in `internal/rules/compliance.go` (not on the rules), so
 detection logic and framework coverage evolve independently.
 
-**Coverage (v2.2.0, verified from `internal/rules/compliance.go`): 943 of
-1,140 rules (82.7%) carry at least one control reference; 197 rules are
+**Coverage (verified from `internal/rules/compliance.go`): 958 of
+1,155 rules (82.9%) carry at least one control reference; 197 rules are
 deliberately unmapped** (build hygiene, availability tuning — no control
 genuinely applies). Only map where the control genuinely applies; when in
 doubt, leave the rule unmapped rather than stretching a control.
@@ -24,6 +24,7 @@ doubt, leave the rule unmapped rather than stretching a control.
 | `ISO-27001-2022` | ISO/IEC 27001:2022 Annex A controls |
 | `SOC2` | AICPA SOC 2 Trust Services Criteria (CC series) |
 | `HIPAA` | HIPAA Administrative Simplification, 45 CFR Part 164 |
+| `NIST-PQC` | NIST post-quantum transition guidance, IR 8547 categories |
 
 ## Coverage summary
 
@@ -188,9 +189,9 @@ set for the three frameworks it was written against.
   for access-control, audit, integrity, authentication,
   transmission-security, encryption and backup concepts). They are not
   deep native coverage — 7–12 distinct controls each.
-- **SARIF is compliance-blind.** SARIF output carries rule metadata and
-  findings but no framework/control tags; use JSON or HTML output for
-  audit evidence.
+- **SARIF carries compliance tags.** Every SARIF rule and result carries
+  a severity tag plus framework and Framework:Control tags when mapped,
+  with a numeric security-severity for GitHub code scanning.
 - **Single-framework JSON omits the posture summary.** In
   `--compliance=<one framework>` mode the posture summary appears in text
   output but `compliance_summaries` is null in JSON; use

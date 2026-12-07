@@ -516,6 +516,34 @@ func containsAny(s string, subs []string) bool {
 // remediationDB holds detailed fix steps for Critical rules and the
 // highest-impact High rules. Keys are rule IDs.
 var remediationDB = map[string]remediationEntry{
+	"AEGIS-PQC-001": {
+		fix:  "Record this endpoint in the cryptographic inventory. When the provider offers a hybrid ML-KEM TLS policy, adopt it and retest clients. Until then, prefer a TLS 1.3 policy and document the migration deadline (NIST deprecation after 2030).",
+		refs: []string{"https://csrc.nist.gov/pubs/ir/8547/ipd"},
+	},
+	"AEGIS-PQC-002": {
+		fix:  "Replace the TLS 1.2 ceiling policy with a TLS 1.3 capable policy, for example a TLS13-1-2 policy on load balancer listeners. TLS 1.3 is required for post-quantum hybrid key exchange.",
+		refs: []string{"https://csrc.nist.gov/pubs/ir/8547/ipd"},
+	},
+	"AEGIS-PQC-003": {
+		fix:  "Record the certificate key algorithm in the cryptographic inventory with owner and renewal path. Plan reissue under a post-quantum or hybrid signature scheme before the NIST 2030 deprecation deadline.",
+		refs: []string{"https://csrc.nist.gov/pubs/ir/8547/ipd"},
+	},
+	"AEGIS-PQC-004": {
+		fix:  "Record the asymmetric KMS key in the cryptographic inventory. Plan migration to a post-quantum key establishment scheme; asymmetric KMS keys cannot use automatic rotation, so plan explicit key replacement.",
+		refs: []string{"https://csrc.nist.gov/pubs/ir/8547/ipd"},
+	},
+	"AEGIS-PQC-005": {
+		fix:  "Remove classical-only KexAlgorithms pinning or add a hybrid group such as sntrup761x25519-sha512 or mlkem768x25519-sha256. Replace RSA or ECDSA authentication keys with Ed25519 or post-quantum ready keys.",
+		refs: []string{"https://csrc.nist.gov/pubs/ir/8547/ipd"},
+	},
+	"AEGIS-PQC-006": {
+		fix:  "Record the VPN tunnel DH groups in the cryptographic inventory. Prefer IKEv2 and adopt a post-quantum key exchange when the provider offers one for site-to-site VPN.",
+		refs: []string{"https://csrc.nist.gov/pubs/ir/8547/ipd"},
+	},
+	"AEGIS-PQC-007": {
+		fix:  "Record the signing profile algorithm in the cryptographic inventory and plan migration to a post-quantum signature scheme before the NIST 2030 deprecation deadline.",
+		refs: []string{"https://csrc.nist.gov/pubs/ir/8547/ipd"},
+	},
 	// ------------------------------------------------------------------
 	// CRITICAL
 	// ------------------------------------------------------------------

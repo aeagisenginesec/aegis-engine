@@ -41,7 +41,7 @@ echo "delta: real runner does 'git clone' of the pipeline ref into"
 echo "       \$CI_PROJECT_DIR; we clone the local engine repo at HEAD."
 git clone -q "$SRC_ENGINE" "$WORK/project" 2>/dev/null || \
   { echo "clone failed"; exit 2; }
-cd "$WORK/project"
+cd "$WORK/project" || exit 1
 git rev-parse --short HEAD
 
 echo

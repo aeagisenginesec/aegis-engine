@@ -12,6 +12,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 
@@ -196,12 +198,18 @@ type sarifDriver struct {
 }
 
 type sarifRule struct {
-	ID               string         `json:"id"`
-	Name             string         `json:"name"`
-	ShortDescription sarifMessage   `json:"shortDescription"`
-	Help             sarifMessage   `json:"help,omitempty"`
-	HelpURI          string         `json:"helpUri,omitempty"`
-	Properties       map[string]any `json:"properties,omitempty"`
+	ID                   string             `json:"id"`
+	Name                 string             `json:"name"`
+	ShortDescription     sarifMessage       `json:"shortDescription"`
+	FullDescription      sarifMessage       `json:"fullDescription,omitempty"`
+	Help                 sarifMessage       `json:"help,omitempty"`
+	HelpURI              string             `json:"helpUri,omitempty"`
+	DefaultConfiguration sarifDefaultConfig `json:"defaultConfiguration,omitempty"`
+	Properties           map[string]any     `json:"properties,omitempty"`
+}
+
+type sarifDefaultConfig struct {
+	Level string `json:"level"`
 }
 
 type sarifResult struct {
@@ -317,20 +325,25 @@ func renderPathASCII(f ir.Finding) string {
 // "CIS-AWS-1.5:2.1.1", "NIST-800-53:AC-4". Returns nil when the finding
 // carries no mappings.
 func complianceTags(refs []ir.ComplianceRef) []string {
-	if len(refs) == 0 {
-		return nil
-	}
 	seen := map[string]bool{}
 	var tags []string
 	for _, r := range refs {
-		tag := r.Framework + ":" + r.Control
-		if !seen[tag] {
-			seen[tag] = true
-			tags = append(tags, tag)
+		for _, tag := range []string{r.Framework + ":" + r.Control, "framework:" + r.Framework} {
+			if !seen[tag] {
+				seen[tag] = true
+				tags = append(tags, tag)
+			}
 		}
 	}
 	sort.Strings(tags)
 	return tags
+}
+
+// findingTags returns the full SARIF tag set for a finding: severity tag
+// always, plus framework and Framework:Control tags when mapped. Every
+// rule and result therefore carries tags, mapped or not.
+func findingTags(f ir.Finding) []string {
+	return mergeTags([]string{"security", "severity:" + string(f.Severity)}, complianceTags(f.Compliance))
 }
 
 // mergeTags returns the sorted, deduplicated union of two tag lists.
@@ -355,10 +368,66 @@ func sarifFingerprint(f ir.Finding) string {
 	sum := sha256.Sum256([]byte(strings.Join([]string{
 		f.RuleID,
 		f.Resource,
+		f.Evidence.Attribute,
 		f.Evidence.Span.File,
 		fmt.Sprintf("%d", f.Evidence.Span.StartLine),
 	}, "\x00")))
 	return fmt.Sprintf("%x", sum)
+}
+
+// sarifFingerprintV2 omits the line number so alert identity survives
+// unrelated edits above the finding.
+func sarifFingerprintV2(f ir.Finding) string {
+	sum := sha256.Sum256([]byte(strings.Join([]string{
+		f.RuleID,
+		f.Resource,
+		f.Evidence.Attribute,
+		f.Evidence.Span.File,
+	}, "\x00")))
+	return fmt.Sprintf("%x", sum)
+}
+
+// securitySeverity maps Aegis severity to the numeric string GitHub
+// code scanning uses to display and sort alert severity.
+func securitySeverity(s ir.Severity) string {
+	switch s {
+	case ir.SeverityCritical:
+		return "9.5"
+	case ir.SeverityHigh:
+		return "8.0"
+	case ir.SeverityMedium:
+		return "5.5"
+	case ir.SeverityLow:
+		return "2.0"
+	default:
+		return "1.0"
+	}
+}
+
+// sarifURI normalizes a span file path for SARIF consumers: forward
+// slashes, no leading ./, and absolute paths relativized against the
+// working directory when possible so GitHub can match repo files.
+func sarifURI(file string) string {
+	uri := strings.ReplaceAll(file, "\\", "/")
+	uri = strings.TrimPrefix(uri, "./")
+	if strings.HasPrefix(uri, "/") {
+		if wd, err := os.Getwd(); err == nil {
+			if rel, err := filepath.Rel(wd, uri); err == nil && !strings.HasPrefix(rel, "..") {
+				uri = strings.ReplaceAll(rel, "\\", "/")
+			}
+		}
+	}
+	if uri == "" {
+		uri = "unknown"
+	}
+	return uri
+}
+
+func clampMin1(n int) int {
+	if n < 1 {
+		return 1
+	}
+	return n
 }
 
 // WriteSARIF writes a valid SARIF 2.1.0 log. Rules are derived from the
@@ -375,7 +444,7 @@ func WriteSARIF(w io.Writer, res ir.ScanResult) error {
 	var rules []sarifRule
 	var results []sarifResult
 	for _, f := range findings {
-		tags := complianceTags(f.Compliance)
+		tags := findingTags(f)
 		if !seen[f.RuleID] {
 			seen[f.RuleID] = true
 			helpText := f.Description
@@ -386,20 +455,19 @@ func WriteSARIF(w io.Writer, res ir.ScanResult) error {
 			if len(f.References) > 0 {
 				helpURI = f.References[0]
 			}
-			props := map[string]any{"severity": string(f.Severity)}
-			if len(tags) > 0 {
-				props["tags"] = tags
-			}
+			props := map[string]any{"severity": string(f.Severity), "security-severity": securitySeverity(f.Severity), "tags": tags}
 			rules = append(rules, sarifRule{
-				ID:               f.RuleID,
-				Name:             f.Title,
-				ShortDescription: sarifMessage{Text: f.Title},
-				Help:             sarifMessage{Text: helpText},
-				HelpURI:          helpURI,
-				Properties:       props,
+				ID:                   f.RuleID,
+				Name:                 f.Title,
+				ShortDescription:     sarifMessage{Text: f.Title},
+				FullDescription:      sarifMessage{Text: f.Description},
+				DefaultConfiguration: sarifDefaultConfig{Level: sarifLevel(f.Severity)},
+				Help:                 sarifMessage{Text: helpText},
+				HelpURI:              helpURI,
+				Properties:           props,
 			})
 			ruleTags[f.RuleID] = tags
-		} else if len(tags) > 0 {
+		} else {
 			// A rule can fire on several resources mapped to different
 			// controls; the rule metadata carries the union.
 			ruleTags[f.RuleID] = mergeTags(ruleTags[f.RuleID], tags)
@@ -411,28 +479,24 @@ func WriteSARIF(w io.Writer, res ir.ScanResult) error {
 			Message: sarifMessage{Text: fmt.Sprintf("%s (%s)", f.Title, f.Resource)},
 			Locations: []sarifLocation{{
 				PhysicalLocation: sarifPhysical{
-					ArtifactLocation: sarifArtifact{URI: span.File},
+					ArtifactLocation: sarifArtifact{URI: sarifURI(span.File)},
 					Region: sarifRegion{
-						StartLine:   span.StartLine,
-						StartColumn: span.StartCol,
+						StartLine:   clampMin1(span.StartLine),
+						StartColumn: clampMin1(span.StartCol),
 						EndLine:     span.EndLine,
 						EndColumn:   span.EndCol,
 					},
 				},
 			}},
-			PartialFingerprints: map[string]string{"aegis/v1": sarifFingerprint(f)},
+			PartialFingerprints: map[string]string{"aegis/v1": sarifFingerprint(f), "aegis/v2": sarifFingerprintV2(f)},
 		}
-		if len(tags) > 0 {
-			result.Properties = map[string]any{"tags": tags}
-		}
+		result.Properties = map[string]any{"severity": string(f.Severity), "tags": tags}
 		results = append(results, result)
 	}
 	// Apply the unioned tags to rule metadata (rules built before later
 	// findings of the same rule were seen need the merged set).
 	for i, r := range rules {
-		if tags := ruleTags[r.ID]; len(tags) > 0 {
-			rules[i].Properties["tags"] = tags
-		}
+		rules[i].Properties["tags"] = ruleTags[r.ID]
 	}
 	if rules == nil {
 		rules = []sarifRule{}
@@ -447,7 +511,7 @@ func WriteSARIF(w io.Writer, res ir.ScanResult) error {
 			Tool: sarifTool{Driver: sarifDriver{
 				Name:           "aegis",
 				Version:        Version,
-				InformationURI: "https://github.com/aegis/engine",
+				InformationURI: "https://github.com/aeagisenginesec/aegis-engine",
 				Rules:          rules,
 			}},
 			Results: results,

@@ -11,12 +11,13 @@ import (
 	"aegis/internal/rules/gcp"
 	"aegis/internal/rules/k8s"
 	"aegis/internal/rules/oci"
+	"aegis/internal/rules/pqc"
 	"aegis/internal/rules/supplychain"
 	"aegis/internal/rules/terraform"
 )
 
 // KnownPacks lists the rule packs selectable via --rules, in stable order.
-var KnownPacks = []string{"alibaba", "aws", "azure", "compose", "docker", "gcp", "k8s", "oci", "supplychain", "terraform"}
+var KnownPacks = []string{"alibaba", "aws", "azure", "compose", "docker", "gcp", "k8s", "oci", "pqc", "supplychain", "terraform"}
 
 // RegistryFor builds a registry with the named packs. An empty list or the
 // name "all" selects every known pack. Unknown names are ignored; use
@@ -56,6 +57,10 @@ func RegistryFor(packs ...string) *Registry {
 			}
 		case "oci":
 			for _, r := range oci.Rules() {
+				reg.Register(r)
+			}
+		case "pqc":
+			for _, r := range pqc.Rules() {
 				reg.Register(r)
 			}
 		case "supplychain":

@@ -375,11 +375,15 @@ func TestWriteSARIFComplianceTags(t *testing.T) {
 		t.Fatalf("result 0 missing properties: %v", r0)
 	}
 	tags, ok := props["tags"].([]any)
-	if !ok || len(tags) != 2 {
-		t.Fatalf("result 0 tags = %v, want 2 entries", props["tags"])
+	wantTags := []string{"CIS-AWS-1.5:2.1.1", "NIST-800-53:AC-4", "framework:CIS-AWS-1.5", "framework:NIST-800-53", "security", "severity:high"}
+	if !ok || len(tags) != len(wantTags) {
+		t.Fatalf("result 0 tags = %v, want %v", props["tags"], wantTags)
 	}
-	if tags[0] != "CIS-AWS-1.5:2.1.1" || tags[1] != "NIST-800-53:AC-4" {
-		t.Errorf("result 0 tags = %v, want [CIS-AWS-1.5:2.1.1 NIST-800-53:AC-4]", tags)
+	for i, want := range wantTags {
+		if tags[i] != want {
+			t.Errorf("result 0 tags = %v, want %v", tags, wantTags)
+			break
+		}
 	}
 	// Rule metadata carries the union of its findings' tags.
 	rules := run["tool"].(map[string]any)["driver"].(map[string]any)["rules"].([]any)
@@ -388,16 +392,25 @@ func TestWriteSARIFComplianceTags(t *testing.T) {
 		t.Fatalf("rule 0 missing properties: %v", rules[0])
 	}
 	ruleTags, ok := ruleProps["tags"].([]any)
-	if !ok || len(ruleTags) != 2 {
-		t.Fatalf("rule 0 tags = %v, want 2 entries", ruleProps["tags"])
+	if !ok || len(ruleTags) != 6 {
+		t.Fatalf("rule 0 tags = %v, want 6 entries", ruleProps["tags"])
 	}
 	if ruleProps["severity"] != "high" {
 		t.Errorf("rule 0 severity = %v, want high", ruleProps["severity"])
 	}
-	// Result 1 has no compliance mappings, so no tags key.
+	// Result 1 has no compliance mappings, but still carries a
+	// severity tag and severity property.
 	r1 := results[1].(map[string]any)
-	if _, present := r1["properties"]; present {
-		t.Errorf("result 1 should have no properties (no compliance mappings): %v", r1["properties"])
+	r1Props, ok := r1["properties"].(map[string]any)
+	if !ok {
+		t.Fatalf("result 1 missing properties: %v", r1)
+	}
+	r1Tags, ok := r1Props["tags"].([]any)
+	if !ok || len(r1Tags) != 2 {
+		t.Fatalf("result 1 tags = %v, want severity tag only", r1Props["tags"])
+	}
+	if r1Props["severity"] == nil || r1Props["severity"] == "" {
+		t.Errorf("result 1 missing severity property: %v", r1Props)
 	}
 }
 

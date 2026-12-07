@@ -17,6 +17,7 @@
 //   - ISO-27001-2022  — ISO/IEC 27001:2022 Annex A controls
 //   - SOC2            — AICPA SOC 2 Trust Services Criteria (CC series)
 //   - HIPAA           — HIPAA Administrative Simplification, 45 CFR Part 164
+//   - NIST-PQC        — NIST post-quantum transition guidance (IR 8547 categories)
 //
 // ISO/SOC 2/HIPAA refs are crosswalked from each rule's NIST 800-53 anchors
 // using the standard published correspondences, and are only attached where
@@ -134,6 +135,7 @@ const (
 	iso       = "ISO-27001-2022"
 	soc2      = "SOC2"
 	hipaa     = "HIPAA"
+	nistpqc   = "NIST-PQC"
 )
 
 var complianceMap = map[string][]ir.ComplianceRef{
@@ -3727,7 +3729,7 @@ var complianceMap = map[string][]ir.ComplianceRef{
 		ref(nist, "SC-28"), ref(pci, "3.5.1"), ref(iso, "A.8.24"), ref(soc2, "CC6.1"), ref(hipaa, "164.312(a)(2)(iv)"),
 	},
 	"AEGIS-K8S-025": { // ConfigMap holds sensitive values (plaintext secret storage)
-		ref(nist, "SC-28"), ref(iso, "A.8.24"), ref(soc2, "CC6.1"), ref(hipaa, "164.312(a)(2)(iv)"),
+		ref(cisk8s, "5.4.1"), ref(nist, "SC-28"), ref(iso, "A.8.24"), ref(soc2, "CC6.1"), ref(hipaa, "164.312(a)(2)(iv)"),
 	},
 	"AEGIS-OCI-001": { // Object Storage bucket without KMS encryption
 		ref(nist, "SC-28"), ref(pci, "3.5.1"), ref(iso, "A.8.24"), ref(soc2, "CC6.1"), ref(hipaa, "164.312(a)(2)(iv)"),
@@ -3836,16 +3838,16 @@ var complianceMap = map[string][]ir.ComplianceRef{
 		ref(iso, "A.5.15"), ref(iso, "A.5.17"), ref(iso, "A.8.2"), ref(soc2, "CC6.1"), ref(soc2, "CC6.3"), ref(hipaa, "164.312(a)(1)"), ref(hipaa, "164.312(d)"),
 	},
 	"AEGIS-K8S-002": { // Container running as root user
-		ref(nist, "AC-6"), ref(iso, "A.5.15"), ref(iso, "A.8.2"), ref(soc2, "CC6.1"), ref(soc2, "CC6.3"), ref(hipaa, "164.312(a)(1)"),
+		ref(cisk8s, "5.2.6"), ref(nist, "AC-6"), ref(iso, "A.5.15"), ref(iso, "A.8.2"), ref(soc2, "CC6.1"), ref(soc2, "CC6.3"), ref(hipaa, "164.312(a)(1)"),
 	},
 	"AEGIS-K8S-004": { // Pod securityContext explicitly allows root
-		ref(nist, "AC-6"), ref(iso, "A.5.15"), ref(iso, "A.8.2"), ref(soc2, "CC6.1"), ref(soc2, "CC6.3"), ref(hipaa, "164.312(a)(1)"),
+		ref(cisk8s, "5.2.6"), ref(nist, "AC-6"), ref(iso, "A.5.15"), ref(iso, "A.8.2"), ref(soc2, "CC6.1"), ref(soc2, "CC6.3"), ref(hipaa, "164.312(a)(1)"),
 	},
 	"AEGIS-K8S-010": { // Service account token automounted unnecessarily
-		ref(nist, "AC-6"), ref(iso, "A.5.15"), ref(iso, "A.8.2"), ref(soc2, "CC6.1"), ref(soc2, "CC6.3"), ref(hipaa, "164.312(a)(1)"),
+		ref(cisk8s, "5.1.6"), ref(nist, "AC-6"), ref(iso, "A.5.15"), ref(iso, "A.8.2"), ref(soc2, "CC6.1"), ref(soc2, "CC6.3"), ref(hipaa, "164.312(a)(1)"),
 	},
 	"AEGIS-K8S-019": { // Pod securityContext runs as UID 0
-		ref(nist, "AC-6"), ref(iso, "A.5.15"), ref(iso, "A.8.2"), ref(soc2, "CC6.1"), ref(soc2, "CC6.3"), ref(hipaa, "164.312(a)(1)"),
+		ref(cisk8s, "5.2.6"), ref(nist, "AC-6"), ref(iso, "A.5.15"), ref(iso, "A.8.2"), ref(soc2, "CC6.1"), ref(soc2, "CC6.3"), ref(hipaa, "164.312(a)(1)"),
 	},
 	"AEGIS-K8S-022": { // RBAC role with wildcard permissions
 		ref(cisk8s, "5.1.3"), ref(nist, "AC-6"), ref(pci, "7.2.1"), ref(iso, "A.5.15"), ref(iso, "A.8.2"), ref(soc2, "CC6.1"), ref(soc2, "CC6.3"), ref(hipaa, "164.312(a)(1)"),
@@ -3854,10 +3856,10 @@ var complianceMap = map[string][]ir.ComplianceRef{
 		ref(cisk8s, "5.1.1"), ref(nist, "AC-6"), ref(pci, "7.2.1"), ref(iso, "A.5.15"), ref(iso, "A.8.2"), ref(soc2, "CC6.1"), ref(soc2, "CC6.3"), ref(hipaa, "164.312(a)(1)"),
 	},
 	"AEGIS-K8S-026": { // Secret in env variable
-		ref(nist, "IA-5"), ref(iso, "A.5.17"), ref(soc2, "CC6.1"), ref(hipaa, "164.312(d)"),
+		ref(cisk8s, "5.4.1"), ref(nist, "IA-5"), ref(iso, "A.5.17"), ref(soc2, "CC6.1"), ref(hipaa, "164.312(d)"),
 	},
 	"AEGIS-K8S-030": { // Container does not drop ALL capabilities (retained privileges)
-		ref(nist, "AC-6"), ref(iso, "A.5.15"), ref(iso, "A.8.2"), ref(soc2, "CC6.1"), ref(soc2, "CC6.3"), ref(hipaa, "164.312(a)(1)"),
+		ref(cisk8s, "5.2.9"), ref(nist, "AC-6"), ref(iso, "A.5.15"), ref(iso, "A.8.2"), ref(soc2, "CC6.1"), ref(soc2, "CC6.3"), ref(hipaa, "164.312(a)(1)"),
 	},
 	"AEGIS-OCI-004": { // IAM policy with wildcard manage permissions
 		ref(nist, "AC-6"), ref(pci, "7.2.1"), ref(iso, "A.5.15"), ref(iso, "A.8.2"), ref(soc2, "CC6.1"), ref(soc2, "CC6.3"), ref(hipaa, "164.312(a)(1)"),
@@ -3898,47 +3900,47 @@ var complianceMap = map[string][]ir.ComplianceRef{
 		ref(iso, "A.8.9"), ref(iso, "A.8.20"), ref(iso, "A.8.22"), ref(soc2, "CC6.6"), ref(soc2, "CC7.1"), ref(hipaa, "164.312(a)(1)"),
 	},
 	"AEGIS-DOCKER-025": { // Build toolchain shipped in final image
-		ref(nist, "CM-7"), ref(pci, "2.2.1"), ref(iso, "A.8.9"), ref(soc2, "CC6.6"), ref(soc2, "CC7.1"),
+		ref(cisdocker, "4.3"), ref(nist, "CM-7"), ref(pci, "2.2.1"), ref(iso, "A.8.9"), ref(soc2, "CC6.6"), ref(soc2, "CC7.1"),
 	},
 	"AEGIS-DOCKER-026": { // Full OS base image (excess functionality / attack surface)
-		ref(nist, "CM-7"), ref(pci, "2.2.1"), ref(iso, "A.8.9"), ref(soc2, "CC6.6"), ref(soc2, "CC7.1"),
+		ref(cisdocker, "4.3"), ref(nist, "CM-7"), ref(pci, "2.2.1"), ref(iso, "A.8.9"), ref(soc2, "CC6.6"), ref(soc2, "CC7.1"),
 	},
 	"AEGIS-DOCKER-036": { // Build tools installed in final image
-		ref(nist, "CM-7"), ref(pci, "2.2.1"), ref(iso, "A.8.9"), ref(soc2, "CC6.6"), ref(soc2, "CC7.1"),
+		ref(cisdocker, "4.3"), ref(nist, "CM-7"), ref(pci, "2.2.1"), ref(iso, "A.8.9"), ref(soc2, "CC6.6"), ref(soc2, "CC7.1"),
 	},
 	"AEGIS-K8S-001": { // Container running as privileged
-		ref(nist, "CM-7"), ref(pci, "2.2.1"), ref(iso, "A.8.9"), ref(soc2, "CC6.6"), ref(soc2, "CC7.1"),
+		ref(cisk8s, "5.2.1"), ref(nist, "CM-7"), ref(pci, "2.2.1"), ref(iso, "A.8.9"), ref(soc2, "CC6.6"), ref(soc2, "CC7.1"),
 	},
 	"AEGIS-K8S-003": { // Container allows privilege escalation
-		ref(nist, "CM-7"), ref(pci, "2.2.1"), ref(iso, "A.8.9"), ref(soc2, "CC6.6"), ref(soc2, "CC7.1"),
+		ref(cisk8s, "5.2.5"), ref(nist, "CM-7"), ref(pci, "2.2.1"), ref(iso, "A.8.9"), ref(soc2, "CC6.6"), ref(soc2, "CC7.1"),
 	},
 	"AEGIS-K8S-005": { // Container with writable root filesystem
 		ref(nist, "CM-7"), ref(iso, "A.8.9"), ref(soc2, "CC6.6"), ref(soc2, "CC7.1"),
 	},
 	"AEGIS-K8S-007": { // Pod with hostNetwork enabled
-		ref(nist, "CM-7"), ref(nist, "SC-7"), ref(pci, "2.2.1"),
+		ref(cisk8s, "5.2.4"), ref(nist, "CM-7"), ref(nist, "SC-7"), ref(pci, "2.2.1"),
 		ref(iso, "A.8.9"), ref(iso, "A.8.20"), ref(iso, "A.8.22"), ref(soc2, "CC6.6"), ref(soc2, "CC7.1"), ref(hipaa, "164.312(a)(1)"),
 	},
 	"AEGIS-K8S-008": { // Pod with hostPID enabled
-		ref(nist, "CM-7"), ref(pci, "2.2.1"), ref(iso, "A.8.9"), ref(soc2, "CC6.6"), ref(soc2, "CC7.1"),
+		ref(cisk8s, "5.2.2"), ref(nist, "CM-7"), ref(pci, "2.2.1"), ref(iso, "A.8.9"), ref(soc2, "CC6.6"), ref(soc2, "CC7.1"),
 	},
 	"AEGIS-K8S-009": { // Pod with hostIPC enabled
-		ref(nist, "CM-7"), ref(pci, "2.2.1"), ref(iso, "A.8.9"), ref(soc2, "CC6.6"), ref(soc2, "CC7.1"),
+		ref(cisk8s, "5.2.3"), ref(nist, "CM-7"), ref(pci, "2.2.1"), ref(iso, "A.8.9"), ref(soc2, "CC6.6"), ref(soc2, "CC7.1"),
 	},
 	"AEGIS-K8S-011": { // Pod with hostPath volume (host filesystem access)
 		ref(nist, "AC-3"), ref(nist, "CM-7"), ref(pci, "2.2.1"),
 		ref(iso, "A.5.15"), ref(iso, "A.8.3"), ref(iso, "A.8.9"), ref(soc2, "CC6.1"), ref(soc2, "CC6.6"), ref(soc2, "CC7.1"), ref(hipaa, "164.312(a)(1)"),
 	},
 	"AEGIS-K8S-016": { // Container adds ALL Linux capabilities
-		ref(nist, "AC-6"), ref(nist, "CM-7"), ref(pci, "2.2.1"),
+		ref(cisk8s, "5.2.8"), ref(nist, "AC-6"), ref(nist, "CM-7"), ref(pci, "2.2.1"),
 		ref(iso, "A.5.15"), ref(iso, "A.8.2"), ref(iso, "A.8.9"), ref(soc2, "CC6.1"), ref(soc2, "CC6.3"), ref(soc2, "CC6.6"), ref(soc2, "CC7.1"), ref(hipaa, "164.312(a)(1)"),
 	},
 	"AEGIS-K8S-033": { // Container adds SYS_ADMIN Linux capability
-		ref(nist, "AC-6"), ref(nist, "CM-7"), ref(pci, "2.2.1"),
+		ref(cisk8s, "5.2.8"), ref(nist, "AC-6"), ref(nist, "CM-7"), ref(pci, "2.2.1"),
 		ref(iso, "A.5.15"), ref(iso, "A.8.2"), ref(iso, "A.8.9"), ref(soc2, "CC6.1"), ref(soc2, "CC6.3"), ref(soc2, "CC6.6"), ref(soc2, "CC7.1"), ref(hipaa, "164.312(a)(1)"),
 	},
 	"AEGIS-K8S-017": { // Seccomp profile set to Unconfined
-		ref(nist, "CM-7"), ref(iso, "A.8.9"), ref(soc2, "CC6.6"), ref(soc2, "CC7.1"),
+		ref(cisk8s, "5.2.10"), ref(nist, "CM-7"), ref(iso, "A.8.9"), ref(soc2, "CC6.6"), ref(soc2, "CC7.1"),
 	},
 	"AEGIS-K8S-018": { // Pod shares process namespace
 		ref(nist, "CM-7"), ref(pci, "2.2.1"), ref(iso, "A.8.9"), ref(soc2, "CC6.6"), ref(soc2, "CC7.1"),
@@ -3950,7 +3952,7 @@ var complianceMap = map[string][]ir.ComplianceRef{
 		ref(nist, "CM-7"), ref(iso, "A.8.9"), ref(soc2, "CC6.6"), ref(soc2, "CC7.1"),
 	},
 	"AEGIS-K8S-029": { // Container without seccomp profile
-		ref(nist, "CM-7"), ref(iso, "A.8.9"), ref(soc2, "CC6.6"), ref(soc2, "CC7.1"),
+		ref(cisk8s, "5.2.10"), ref(nist, "CM-7"), ref(iso, "A.8.9"), ref(soc2, "CC6.6"), ref(soc2, "CC7.1"),
 	},
 
 	// --- Platform: image & supply-chain integrity (SI-2 / SI-7) ---
@@ -3958,25 +3960,25 @@ var complianceMap = map[string][]ir.ComplianceRef{
 		ref(nist, "SI-7"), ref(iso, "A.8.9"), ref(soc2, "CC7.1"), ref(hipaa, "164.312(c)(1)"),
 	},
 	"AEGIS-DOCKER-001": { // Base image uses :latest tag
-		ref(nist, "SI-7"), ref(iso, "A.8.9"), ref(soc2, "CC7.1"), ref(hipaa, "164.312(c)(1)"),
+		ref(cisdocker, "4.2"), ref(nist, "SI-7"), ref(iso, "A.8.9"), ref(soc2, "CC7.1"), ref(hipaa, "164.312(c)(1)"),
 	},
 	"AEGIS-DOCKER-004": { // ADD used instead of COPY (implicit tar extraction / remote fetch semantics)
-		ref(cisdocker, "4.9"), ref(nist, "SI-7"), ref(iso, "A.8.9"), ref(soc2, "CC7.1"), ref(hipaa, "164.312(c)(1)"),
+		ref(cisdocker, "4.9"), ref(cisdocker, "4.9"), ref(nist, "SI-7"), ref(iso, "A.8.9"), ref(soc2, "CC7.1"), ref(hipaa, "164.312(c)(1)"),
 	},
 	"AEGIS-DOCKER-005": { // No HEALTHCHECK directive (CIS-benchmarked; no NIST anchor in the spec set genuinely applies)
 		ref(cisdocker, "4.6"),
 	},
 	"AEGIS-DOCKER-010": { // Base image from untrusted registry
-		ref(cisdocker, "4.5"), ref(nist, "SI-7"), ref(iso, "A.8.9"), ref(soc2, "CC7.1"), ref(hipaa, "164.312(c)(1)"),
+		ref(cisdocker, "4.2"), ref(cisdocker, "4.5"), ref(nist, "SI-7"), ref(iso, "A.8.9"), ref(soc2, "CC7.1"), ref(hipaa, "164.312(c)(1)"),
 	},
 	"AEGIS-DOCKER-012": { // Remote script piped to shell
-		ref(nist, "SI-7"), ref(iso, "A.8.9"), ref(soc2, "CC7.1"), ref(hipaa, "164.312(c)(1)"),
+		ref(cisdocker, "4.11"), ref(nist, "SI-7"), ref(iso, "A.8.9"), ref(soc2, "CC7.1"), ref(hipaa, "164.312(c)(1)"),
 	},
 	"AEGIS-DOCKER-027": { // Base image uses floating major-only tag
-		ref(nist, "SI-7"), ref(iso, "A.8.9"), ref(soc2, "CC7.1"), ref(hipaa, "164.312(c)(1)"),
+		ref(cisdocker, "4.2"), ref(nist, "SI-7"), ref(iso, "A.8.9"), ref(soc2, "CC7.1"), ref(hipaa, "164.312(c)(1)"),
 	},
 	"AEGIS-DOCKER-035": { // ADD fetches remote URL (unverified remote content baked into image)
-		ref(nist, "SI-7"), ref(iso, "A.8.9"), ref(soc2, "CC7.1"), ref(hipaa, "164.312(c)(1)"),
+		ref(cisdocker, "4.9"), ref(nist, "SI-7"), ref(iso, "A.8.9"), ref(soc2, "CC7.1"), ref(hipaa, "164.312(c)(1)"),
 	},
 	"AEGIS-K8S-012": { // Container image uses latest tag
 		ref(nist, "SI-7"), ref(iso, "A.8.9"), ref(soc2, "CC7.1"), ref(hipaa, "164.312(c)(1)"),
@@ -4019,5 +4021,26 @@ var complianceMap = map[string][]ir.ComplianceRef{
 	},
 	"AEGIS-TF-003": { // Terraform provider without pinned version (executable plugin fetched at init)
 		ref(nist, "SI-7"), ref(iso, "A.8.9"), ref(soc2, "CC7.1"), ref(hipaa, "164.312(c)(1)"),
+	},
+	"AEGIS-PQC-001": { // internet-facing TLS, no hybrid ML-KEM policy named
+		ref(nistpqc, "IR8547-KEY-ESTABLISHMENT"), ref(nist, "SC-8"), ref(nist, "SC-12"), ref(nist, "SC-13"),
+	},
+	"AEGIS-PQC-002": { // TLS 1.2 ceiling policy
+		ref(nistpqc, "IR8547-KEY-ESTABLISHMENT"), ref(nist, "SC-8"), ref(nist, "SC-13"),
+	},
+	"AEGIS-PQC-003": { // certificate classical key algorithm
+		ref(nistpqc, "IR8547-SIGNATURES"), ref(nist, "SC-12"), ref(nist, "SC-13"),
+	},
+	"AEGIS-PQC-004": { // KMS classical asymmetric spec
+		ref(nistpqc, "IR8547-KEY-ESTABLISHMENT"), ref(nist, "SC-12"), ref(nist, "SC-13"),
+	},
+	"AEGIS-PQC-005": { // SSH classical pinning or auth key
+		ref(nistpqc, "IR8547-KEY-ESTABLISHMENT"), ref(nist, "SC-8"), ref(nist, "SC-12"),
+	},
+	"AEGIS-PQC-006": { // VPN classical DH groups
+		ref(nistpqc, "IR8547-KEY-ESTABLISHMENT"), ref(nist, "SC-8"), ref(nist, "SC-12"),
+	},
+	"AEGIS-PQC-007": { // signing profile classical algorithm
+		ref(nistpqc, "IR8547-SIGNATURES"), ref(nist, "SC-12"), ref(nist, "SI-7"),
 	},
 }

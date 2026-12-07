@@ -1,0 +1,27 @@
+# Gitleaks allowlist for Aegis Engine.
+#
+# Every finding suppressed here was verified 2026-11-30 as a fake secret in a
+# generated benchmark/eval fixture or a test file, never a real credential:
+# - docs/audit/raw/ : generated eval corpora + scanner outputs (the corpus
+#   generator writes sequential fake Stripe keys, password-style Terraform
+#   passwords, and one repeated fake AWS key in TerraGoat outputs)
+# - benchmark/ : generated corpora, held-out projects, Checkov TerraGoat output
+# - internal/regression/testdata/ : compliant-fixture placeholder values
+# - internal/rules/gcp/gcp9_test.go, internal/rules/docker/docker_extra_test.go :
+#   test placeholder values in the unit tests
+#
+# Deliberately NOT allowlisted: .github/workflows/sonar.yml history, where an
+# old default admin:admin still shows in `gitleaks git`. That is history, not
+# a live secret, and suppressing the whole file would hide future real
+# findings there. Real secrets anywhere else in the tree still fail the scan.
+[extend]
+useDefault = true
+
+[allowlist]
+paths = [
+  '''docs/audit/raw/''',
+  '''benchmark/''',
+  '''internal/regression/testdata/''',
+  '''internal/rules/gcp/gcp9_test\.go''',
+  '''internal/rules/docker/docker_extra_test\.go''',
+]

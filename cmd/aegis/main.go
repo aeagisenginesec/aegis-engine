@@ -80,7 +80,7 @@ Flags:
   --format     output format: text (default), json, sarif (scan only)
   --color      text colors: auto (default, on when stdout is a terminal),
                always, never
-  --rules      comma-separated rule packs: aws,azure,gcp,k8s,supplychain,all (default "all")
+  --rules      comma-separated rule packs: alibaba,aws,azure,compose,docker,gcp,k8s,oci,pqc,supplychain,terraform,all (default "all")
   --advisories threat-advisory JSON feed enabling supply-chain checks
   --custom-rules directory of YAML custom rule files (see docs/custom-rules-example.yaml)
   --fail-on    scan exits 1 only when a finding meets this severity
@@ -111,7 +111,7 @@ Flags:
                "all") keep every finding and report posture for each.
                Frameworks: CIS-AWS-1.5, CIS-Azure-2.1, CIS-GCP-1.3,
                CIS-Kubernetes-1.8, CIS-Docker-1.6, NIST-800-53, PCI-DSS-4.0,
-               ISO-27001-2022, SOC2, HIPAA. With --format=html the scan
+               ISO-27001-2022, SOC2, HIPAA, NIST-PQC. With --format=html the scan
                renders a standalone attestation report (all frameworks
                when --compliance is not given)
   --config   scan: project config YAML with severity_overrides and
