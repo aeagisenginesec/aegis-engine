@@ -3,6 +3,15 @@
 All notable changes to Aegis are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [2.5.1] - 2026-12-07
+
+### Fixed
+
+- **CI lint, coverage and duplication in the PQC pack.** Staticcheck
+  QF1001 fixed, shared rule scaffolding deduplicated, branch tests added
+  across PQC, SARIF report and compliance mapping code. PQC package
+  coverage 76.4% to 99.5%. No rule behaviour changes.
+
 ## [2.5.0] - 2026-12-07
 
 ### Added
