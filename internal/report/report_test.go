@@ -375,7 +375,7 @@ func TestWriteSARIFComplianceTags(t *testing.T) {
 		t.Fatalf("result 0 missing properties: %v", r0)
 	}
 	tags, ok := props["tags"].([]any)
-	wantTags := []string{"CIS-AWS-1.5:2.1.1", "NIST-800-53:AC-4", "framework:CIS-AWS-1.5", "framework:NIST-800-53", "severity:high"}
+	wantTags := []string{"CIS-AWS-1.5:2.1.1", "NIST-800-53:AC-4", "framework:CIS-AWS-1.5", "framework:NIST-800-53", "security", "severity:high"}
 	if !ok || len(tags) != len(wantTags) {
 		t.Fatalf("result 0 tags = %v, want %v", props["tags"], wantTags)
 	}
@@ -392,8 +392,8 @@ func TestWriteSARIFComplianceTags(t *testing.T) {
 		t.Fatalf("rule 0 missing properties: %v", rules[0])
 	}
 	ruleTags, ok := ruleProps["tags"].([]any)
-	if !ok || len(ruleTags) != 5 {
-		t.Fatalf("rule 0 tags = %v, want 5 entries", ruleProps["tags"])
+	if !ok || len(ruleTags) != 6 {
+		t.Fatalf("rule 0 tags = %v, want 6 entries", ruleProps["tags"])
 	}
 	if ruleProps["severity"] != "high" {
 		t.Errorf("rule 0 severity = %v, want high", ruleProps["severity"])
@@ -406,7 +406,7 @@ func TestWriteSARIFComplianceTags(t *testing.T) {
 		t.Fatalf("result 1 missing properties: %v", r1)
 	}
 	r1Tags, ok := r1Props["tags"].([]any)
-	if !ok || len(r1Tags) != 1 {
+	if !ok || len(r1Tags) != 2 {
 		t.Fatalf("result 1 tags = %v, want severity tag only", r1Props["tags"])
 	}
 	if r1Props["severity"] == nil || r1Props["severity"] == "" {

@@ -7,7 +7,7 @@ finding back, loudly.
 
 ## Frameworks
 
-Ten frameworks are mapped (943 of 1,140 rules carry at least one control
+Eleven frameworks are mapped (958 of 1,155 rules carry at least one control
 reference; the rest are deliberately unmapped — build hygiene, availability
 tuning and similar checks that no control genuinely covers):
 
