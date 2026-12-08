@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/banner-v2.7.1.svg" alt="Aegis: multi-cloud IaC security scanner" width="100%">
+  <img src="docs/assets/banner-aegis-dragon.png" alt="Aegis: Infrastructure as Code security scanner, 1,155 rules, 8 IaC formats" width="100%">
 </p>
 
 <p align="center">
