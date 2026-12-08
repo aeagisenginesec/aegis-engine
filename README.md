@@ -87,6 +87,21 @@ Full list: [CHANGELOG.md](CHANGELOG.md).
 
 ## Install
 
+**Homebrew (macOS / Linux):**
+
+```bash
+brew tap segfaultshade/aegis
+brew install aegis-engine
+aegis doctor
+```
+
+**Cargo:**
+
+```bash
+cargo install aegis-engine
+aegis doctor
+```
+
 **Download a release binary** (v2.7.1: Linux, macOS, Windows):
 
 | OS | Asset |
